@@ -27,10 +27,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -d apks ] && [ -f apks/lumeread-latest.apk ]; then
-            gh release create v0.7.6 apks/lumeread-latest.apk apks/lumeread-0.7.6.apk \
+            gh release create v0.7.6 apks/lumeread-latest.apk apks/lumeread-0.7.6.apk apks/lumeread-ios.zip \
               --title "lumeread v0.7.6" \
-              --notes "lumeread v0.7.6 最新正式测试版发布。38 MB 极致轻量，原生高保真发音兜底，内置权威维基词典与离线模型翻译。" || \
-            gh release upload v0.7.6 apks/lumeread-latest.apk apks/lumeread-0.7.6.apk --clobber
+              --notes "lumeread v0.7.6 最新正式测试版发布。包含 Android APK 与 iOS 原生工程源码。" || \
+            gh release upload v0.7.6 apks/lumeread-latest.apk apks/lumeread-0.7.6.apk apks/lumeread-ios.zip --clobber
           fi
 
       - name: Deploy to Cloudflare Pages (production branch)
