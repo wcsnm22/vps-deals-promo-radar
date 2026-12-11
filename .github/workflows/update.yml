@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: deploy
@@ -21,6 +21,17 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Release APK on GitHub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -d apks ] && [ -f apks/lumeread-latest.apk ]; then
+            gh release create v0.7.6 apks/lumeread-latest.apk apks/lumeread-0.7.6.apk \
+              --title "lumeread v0.7.6" \
+              --notes "lumeread v0.7.6 最新正式测试版发布。38 MB 极致轻量，原生高保真发音兜底，内置权威维基词典与离线模型翻译。" \
+              --clobber || true
+          fi
 
       - name: Deploy to Cloudflare Pages (production branch)
         if: ${{ env.CLOUDFLARE_API_TOKEN != '' }}
