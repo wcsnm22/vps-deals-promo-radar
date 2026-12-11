@@ -2,7 +2,7 @@ name: Deploy lumeread Site
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, production ]
   workflow_dispatch:
 
 permissions:
