@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#F7F4EB" />
+    <title>lumeread</title>
+    <link rel="icon" type="image/png" href="icon.png" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="lumeread" />
+    <link rel="manifest" href="manifest.json" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="appbar">
+        <button id="brand" class="brand" aria-label="返回书库">
+          <span class="brand-title">lumeread</span>
+        </button>
+        <button id="theme" class="icon" aria-label="切换深色模式">◐</button>
+      </header>
+      <main id="main"></main>
+      <nav id="nav">
+        <button data-view="library">▤<span>书库</span></button
+        ><button data-view="collections">♡<span>拾光</span></button
+        ><button data-view="lists">▧<span>词单</span></button
+        ><button data-view="settings">⚙<span>设置</span></button>
+      </nav>
+    </div>
+    <div id="overlay" class="overlay" hidden>
+      <section
+        id="sheet"
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label="阅读工具"
+      >
+        <div class="sheet-top">
+          <span class="handle"></span
+          ><button id="closeSheet" class="icon" aria-label="关闭">×</button>
+        </div>
+        <div id="sheetContent"></div>
+      </section>
+    </div>
+    <div id="toast" role="status"></div>
+    <script src="core.js"></script>
+    <script src="local-models.js"></script>
+    <script src="offline-voices.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>

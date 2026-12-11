@@ -1,0 +1,16 @@
+{
+  "name": "lumeread",
+  "short_name": "lumeread",
+  "start_url": "/app/",
+  "display": "standalone",
+  "background_color": "#141716",
+  "theme_color": "#141716",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/app/icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

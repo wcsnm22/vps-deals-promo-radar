@@ -1,0 +1,3727 @@
+(function () {
+  "use strict";
+  const C = window.ReaderCore,
+    $ = (id) => document.getElementById(id);
+  const A = window.Android;
+  function native(name, ...args) {
+    try {
+      if (A && typeof A[name] === "function") return A[name](...args);
+      toast("此功能需要 Android 原生环境");
+    } catch (e) {
+      toast("操作失败：" + e.message);
+    }
+    return null;
+  }
+  let stored;
+  try {
+    stored = A ? A.loadState() : localStorage.getItem("luma-state");
+  } catch (e) {}
+  let S = C.state(stored),
+    view = "library",
+    mode = "read",
+    collectionTab = "words",
+    currentSentence = 0,
+    selected = null,
+    autoTimer = null,
+    saveTimer = null,
+    scrollTimer = null,
+    toastTimer = null,
+    longTimer = null,
+    longFired = false,
+    translationVisible = new Set(),
+    requestSeq = 0;
+  const pending = new Map(),
+    pairQueue = [],
+    queuedPairs = new Set();
+  let readingObserver = null,
+    pairTranslationsActive = 0;
+  let sleepTimer = null;
+  let sheetGeneration = 0;
+  let popupAnchor = null,
+    popupObserver = null,
+    activeWordRequest = null,
+    localModelState = null,
+    refreshWordAI = null;
+  function cancelWordRequest() {
+    const p = pending.get(activeWordRequest);
+    if (p) {
+      clearTimeout(p.timer);
+      pending.delete(activeWordRequest);
+      if (A && A.cancelRequest) A.cancelRequest(activeWordRequest);
+    }
+    activeWordRequest = null;
+  }
+  function resetAnchor() {
+    cancelWordRequest();
+    refreshWordAI = null;
+    if (popupObserver) popupObserver.disconnect();
+    popupObserver = null;
+    if (popupAnchor && popupAnchor.classList)
+      popupAnchor.classList.remove("word-selected");
+    popupAnchor = null;
+    $("overlay").classList.remove("anchored");
+    $("sheet").removeAttribute("style");
+    $("sheet").setAttribute("aria-modal", "true");
+  }
+  function positionPopover() {
+    if (!popupAnchor || $("overlay").hidden) return;
+    if (!popupAnchor.isConnected) {
+      closeSheet();
+      return;
+    }
+    const box = popupAnchor.getBoundingClientRect(),
+      sheet = $("sheet"),
+      viewport = window.visualViewport,
+      width = viewport ? viewport.width : innerWidth,
+      height = viewport ? viewport.height : innerHeight,
+      offsetX = viewport ? viewport.offsetLeft : 0,
+      offsetY = viewport ? viewport.offsetTop : 0;
+    sheet.style.width = Math.min(322, width - 20) + "px";
+    sheet.style.maxHeight = Math.min(360, height * 0.46) + "px";
+    const alpha = Math.max(
+        0.65,
+        Math.min(1, (Number(S.settings.popoverOpacity) || 90) / 100),
+      ),
+      hex =
+        S.settings.theme === "dark"
+          ? S.settings.darkBackground || "#1C1F1C"
+          : S.settings.background || "#F7F4EB",
+      match = /^#([0-9a-f]{6})$/i.exec(hex);
+    if (match) {
+      const rgb = match[1].match(/../g).map((v) => parseInt(v, 16));
+      sheet.style.backgroundColor = `rgba(${rgb[0]},${rgb[1]},${rgb[2]},${alpha})`;
+    }
+    const actual = sheet.getBoundingClientRect(),
+      below = offsetY + height - box.bottom,
+      above = box.top - offsetY,
+      top =
+        below >= actual.height + 8 || below >= above
+          ? box.bottom + 7
+          : box.top - actual.height - 7;
+    sheet.style.left =
+      Math.max(
+        offsetX + 8,
+        Math.min(box.left, offsetX + width - actual.width - 8),
+      ) + "px";
+    sheet.style.top =
+      Math.max(
+        offsetY + 8,
+        Math.min(top, offsetY + height - actual.height - 8),
+      ) + "px";
+  }
+  function showAnchored(anchor) {
+    const n = showSheet("");
+    popupAnchor =
+      anchor ||
+      document.querySelector('.sentence[data-index="' + currentSentence + '"]');
+    if (!popupAnchor) return n;
+    $("overlay").classList.add("anchored");
+    $("sheet").setAttribute("aria-modal", "false");
+    popupAnchor.classList.add("word-selected");
+    if (typeof ResizeObserver !== "undefined") {
+      popupObserver = new ResizeObserver(() =>
+        requestAnimationFrame(positionPopover),
+      );
+      popupObserver.observe($("sheetContent"));
+    }
+    requestAnimationFrame(positionPopover);
+    return n;
+  }
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (
+        popupAnchor &&
+        !$("sheet").contains(e.target) &&
+        !popupAnchor.contains(e.target)
+      )
+        closeSheet();
+    },
+    { capture: true },
+  );
+  window.addEventListener("resize", positionPopover);
+  if (window.visualViewport)
+    window.visualViewport.addEventListener("resize", positionPopover);
+  let speech = { kind: null, playing: false, phase: "en", generation: 0 };
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = String(text);
+    return n;
+  }
+  function button(text, fn, cls = "secondary") {
+    const n = el("button", cls, text);
+    n.type = "button";
+    n.onclick = fn;
+    return n;
+  }
+  function add(parent, ...children) {
+    children
+      .filter((x) => x !== null && x !== undefined)
+      .forEach((x) => parent.append(x));
+    return parent;
+  }
+  function label(text, control) {
+    const n = el("label", "field");
+    add(n, el("span", "", text), control);
+    return n;
+  }
+  function input(value, type = "text") {
+    const n = el("input");
+    n.type = type;
+    n.value = value;
+    return n;
+  }
+  function select(options, value, change) {
+    const n = el("select");
+    for (const [v, t] of options) {
+      const o = el("option", "", t);
+      o.value = v;
+      n.append(o);
+    }
+    n.value = value;
+    n.onchange = () => change(n.value);
+    return n;
+  }
+  function detailsBlock(parent, summary, ...children) {
+    const n = el("details", "more");
+    n.append(el("summary", "", summary));
+    add(n, ...children);
+    parent.append(n);
+    return n;
+  }
+  function toast(message) {
+    $("toast").textContent = message;
+    $("toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
+  }
+  function save(immediate = false) {
+    clearTimeout(saveTimer);
+    const run = () => {
+      try {
+        const json = JSON.stringify(S);
+        if (A) A.saveState(json);
+        else localStorage.setItem("luma-state", json);
+      } catch (e) {
+        toast("保存失败，请导出备份：" + e.message);
+      }
+    };
+    if (immediate) run();
+    else saveTimer = setTimeout(run, 180);
+  }
+  function book() {
+    return S.books.find((b) => b.id === S.currentBookId);
+  }
+  function chapter() {
+    const b = book();
+    return b && b.chapters[b.position.chapter];
+  }
+  function allSentences() {
+    const c = chapter();
+    return c ? C.paragraphs(c.text).flatMap(C.sentences) : [];
+  }
+  function position() {
+    const b = book();
+    return b
+      ? {
+          bookId: b.id,
+          bookTitle: b.title,
+          chapter: b.position.chapter,
+          chapterTitle: chapter().title,
+          sentence: currentSentence,
+          scroll: $("reading")
+            ? $("reading").scrollTop
+            : b.position.scroll || 0,
+        }
+      : {};
+  }
+  function remember() {
+    const b = book(),
+      r = $("reading");
+    if (b && view === "reader" && r) {
+      b.position.scroll = r.scrollTop;
+      b.position.sentence = currentSentence;
+      save();
+    }
+  }
+  function style() {
+    const dark = S.settings.theme === "dark";
+    document.body.classList.toggle("dark", dark);
+    const bg = dark
+      ? S.settings.darkBackground || "#1C1F1C"
+      : S.settings.background || "#F7F4EB";
+    document.body.style.setProperty("--bg", bg);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute("content", bg);
+    document.documentElement.style.setProperty(
+      "--paragraph-gap",
+      (Number(S.settings.paragraphSpacing) || 1.5) + "em",
+    );
+    const r = $("reading");
+    if (r) {
+      r.style.fontFamily = S.settings.font + ", serif";
+      r.style.fontSize = S.settings.fontSize + "px";
+      r.style.lineHeight = S.settings.lineHeight;
+      r.style.paddingLeft = S.settings.margin + "px";
+      r.style.paddingRight = S.settings.margin + "px";
+      r.style.color = dark
+        ? S.settings.darkTextColor || "#E5E3D8"
+        : S.settings.textColor || "#1E221E";
+    }
+  }
+  function pauseAuto() {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    const b = $("autoButton");
+    if (b) b.textContent = "自动翻页";
+  }
+  function stopSpeech(notifyNative) {
+    clearTimeout(sleepTimer);
+    sleepTimer = null;
+    speech = {
+      kind: null,
+      playing: false,
+      phase: "en",
+      generation: speech.generation + 1,
+    };
+    if (A && notifyNative !== false) native("stopSpeech");
+    updatePlayer();
+  }
+  function pause() {
+    pauseAuto();
+    stopSpeech();
+  }
+  function interaction() {
+    pauseAuto();
+  }
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (!e.target.closest("#autoButton")) pauseAuto();
+    },
+    { passive: true, capture: true },
+  );
+  function showSheet(title) {
+    resetAnchor();
+    pauseAuto();
+    if (speech.playing) stopSpeech();
+    sheetGeneration++;
+    $("sheetContent").replaceChildren();
+    if (title) $("sheetContent").append(el("h2", "", title));
+    $("overlay").hidden = false;
+    setTimeout(() => {
+      $("closeSheet").focus();
+    }, 0);
+    return $("sheetContent");
+  }
+  function closeSheet() {
+    resetAnchor();
+    $("overlay").hidden = true;
+    sheetGeneration++;
+  }
+  $("closeSheet").onclick = closeSheet;
+  $("overlay").addEventListener("click", (e) => {
+    if (e.target === $("overlay")) closeSheet();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeSheet();
+  });
+  $("brand").onclick = () => navigate("library");
+  $("theme").onclick = () => {
+    S.settings.theme = S.settings.theme === "dark" ? "cream" : "dark";
+    style();
+    save();
+  };
+  $("nav")
+    .querySelectorAll("button")
+    .forEach((b) => (b.onclick = () => navigate(b.dataset.view)));
+  function navigate(next) {
+    remember();
+    pause();
+    view = next;
+    closeSheet();
+    render();
+  }
+  function render() {
+    if (readingObserver) {
+      readingObserver.disconnect();
+      readingObserver = null;
+    }
+    document.body.classList.toggle("reader", view === "reader");
+    $("main").replaceChildren();
+    $("nav")
+      .querySelectorAll("button")
+      .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+    const brand = $("brand");
+    if (view === "reader") {
+      brand.replaceChildren(
+        el("span", "reader-title", "‹ " + (book() ? book().title : "返回书库")),
+      );
+    } else {
+      brand.replaceChildren(el("span", "brand-title", "lumeread"));
+    }
+    if (view === "library") library();
+    else if (view === "reader") reader();
+    else if (view === "collections") collections();
+    else if (view === "lists") lists();
+    else settings($("main"));
+    style();
+  }
+  function empty(parent, mark, title, text, action) {
+    const n = el("div", "empty");
+    add(
+      n,
+      el("div", "empty-mark", mark),
+      el("h3", "", title),
+      el("p", "", text),
+      action,
+    );
+    parent.append(n);
+  }
+  function library() {
+    const last = book();
+    if (last) {
+      const hero = el("section", "hero");
+      add(
+        hero,
+        el("h2", "", last.title),
+        el(
+          "p",
+          "muted",
+          "第 " +
+            (last.position.chapter + 1) +
+            " 章 · 已读 " +
+            progress(last) +
+            "%",
+        ),
+        button("继续阅读  →", () => openBook(last.id), "primary"),
+      );
+      $("main").append(hero);
+    }
+    const head = el("div", "section-head");
+    add(
+      head,
+      el("h2", "", "我的书架  " + S.books.length),
+      button("＋ 导入", () => native("importBook"), "pill"),
+    );
+    $("main").append(head);
+    if (!S.books.length) {
+      empty(
+        $("main"),
+        "▤",
+        "书架暂无书籍",
+        "支持导入 EPUB 与 TXT 格式书籍，离线阅读。",
+        button("＋ 导入第一本书", () => native("importBook"), "primary"),
+      );
+    }
+    for (const b of S.books) {
+      const n = el("article", "book");
+      const cover = el("div", "cover", b.title.slice(0, 1));
+      const info = button("", () => openBook(b.id), "book-info");
+      add(
+        info,
+        el("h3", "", b.title),
+        el(
+          "small",
+          "",
+          b.chapters.length +
+            " 章节 · " +
+            (b.position ? "已读 " + progress(b) + "%" : "尚未开始"),
+        ),
+      );
+      const bar = el("div", "progress"),
+        fill = el("i");
+      fill.style.width = progress(b) + "%";
+      bar.append(fill);
+      info.append(bar);
+      add(
+        n,
+        cover,
+        info,
+        button("⋯", () => bookMenu(b), "icon"),
+      );
+      $("main").append(n);
+    }
+    const sourcesSection = el("section", "card book-sources-card");
+    const sourcesHead = el("h3", "", "探索公版书籍 · 免费安全书源");
+    const sourcesIntro = el(
+      "p",
+      "muted card-intro",
+      "拾页不内置受版权保护的电子书。你可在以下合法的公共版权或开源电子书平台下载 EPUB / TXT，然后点击上方“＋ 导入”放入书架离线阅读：",
+    );
+    const sourceList = el("div", "book-source-list");
+    const sources = [
+      {
+        name: "Project Gutenberg（古登堡计划）",
+        desc: "历史最悠久的公共版权数字化图书馆，收录超 7 万本免费公版经典公开发行英文电子书（EPUB/TXT）。",
+        url: "https://www.gutenberg.org",
+      },
+      {
+        name: "Standard Ebooks",
+        desc: "高质量排版与现代制作标准的公共版权电子书开源项目，排版典雅，提供精制 EPUB 格式。",
+        url: "https://standardebooks.org",
+      },
+      {
+        name: "Internet Archive（互联网档案馆）",
+        desc: "海量数字化图书和历史文献典藏平台，含数百万本开放版权与公共领域书籍。",
+        url: "https://archive.org",
+      },
+      {
+        name: "LibriVox",
+        desc: "志愿者录制的公共领域免费有声书与对应公版文本项目，适合配合听读阅读原文。",
+        url: "https://librivox.org",
+      },
+    ];
+    sources.forEach((s) => {
+      const item = el("div", "book-source-item");
+      const titleRow = el("div", "row between");
+      titleRow.append(el("strong", "", s.name));
+      const linkBtn = button(
+        "访问官网",
+        () => native("openSource", s.url),
+        "pill",
+      );
+      titleRow.append(linkBtn);
+      item.append(titleRow);
+      item.append(el("p", "muted", s.desc));
+      sourceList.append(item);
+    });
+    const sourcesMore = el("details", "more");
+    sourcesMore.append(
+      el("summary", "", "如何导入到拾页？"),
+      el(
+        "p",
+        "muted",
+        "在手机浏览器中打开上述书源下载 .epub 或 .txt 文件后，返回拾页点击“＋ 导入”选择该文件即可。文件将安全储存于本机，全程离线保护隐私。",
+      ),
+    );
+    add(sourcesSection, sourcesHead, sourcesIntro, sourceList, sourcesMore);
+    $("main").append(sourcesSection);
+  }
+  function progress(b) {
+    const p = b.position || { chapter: 0, scroll: 0 };
+    return Math.min(
+      100,
+      Math.round(
+        ((p.chapter + (p.fraction || 0)) / Math.max(1, b.chapters.length)) *
+          100,
+      ),
+    );
+  }
+  function bookMenu(b) {
+    const n = showSheet(b.title);
+    add(
+      n,
+      button(
+        "开始阅读",
+        () => {
+          closeSheet();
+          openBook(b.id);
+        },
+        "primary",
+      ),
+      el(
+        "p",
+        "muted",
+        b.chapters.length + " 个章节 · 进度 " + progress(b) + "%",
+      ),
+      button(
+        "删除书籍",
+        () => {
+          if (confirm("删除这本书？收藏和笔记将保留原文。")) {
+            S.books = S.books.filter((x) => x.id !== b.id);
+            if (S.currentBookId === b.id) S.currentBookId = null;
+            save();
+            closeSheet();
+            render();
+          }
+        },
+        "danger",
+      ),
+    );
+  }
+  function openBook(id, loc) {
+    remember();
+    pause();
+    const b = S.books.find((x) => x.id === id);
+    if (!b) {
+      toast("原书已删除，仍可查看保存的原文");
+      return;
+    }
+    S.currentBookId = id;
+    b.position = b.position || { chapter: 0, scroll: 0, sentence: 0 };
+    if (loc) {
+      b.position.chapter = Math.min(
+        b.chapters.length - 1,
+        Math.max(0, Number(loc.chapter) || 0),
+      );
+      b.position.scroll = Number(loc.scroll) || 0;
+      b.position.sentence = Number(loc.sentence) || 0;
+    }
+    currentSentence = b.position.sentence || 0;
+    translationVisible.clear();
+    view = "reader";
+    closeSheet();
+    render();
+    save();
+  }
+  function reader() {
+    const b = book();
+    if (!b) {
+      view = "library";
+      render();
+      return;
+    }
+    b.position = b.position || { chapter: 0, scroll: 0, sentence: 0 };
+    b.position.chapter = Math.max(
+      0,
+      Math.min(b.position.chapter, b.chapters.length - 1),
+    );
+    const top = el("section", "reader-top"),
+      tabs = el("div", "tabs");
+    [
+      ["read", "原文阅读"],
+      ["learn", "双语学习"],
+      ["listen", "沉浸听读"],
+    ].forEach(([k, t]) =>
+      tabs.append(
+        button(
+          t,
+          () => {
+            remember();
+            pause();
+            mode = k;
+            translationVisible.clear();
+            render();
+          },
+          mode === k ? "selected" : "",
+        ),
+      ),
+    );
+    top.append(tabs);
+    const tools = el("div", "reader-tools");
+    add(
+      tools,
+      button("☷ 目录", toc),
+      button("⌕ 搜索", search),
+      button("♧ 书签", addBookmark),
+      button("Aa 排版", appearance),
+    );
+    if (mode === "learn") tools.append(button("译文选项", learningPreferences));
+    top.append(tools);
+    $("main").append(top);
+    const r = el("article", "reading");
+    r.id = "reading";
+    r.setAttribute("aria-label", "英文原文");
+    r.append(el("h2", "chapter-heading", chapter().title));
+    let si = 0;
+    const learningBlocks = [];
+    C.paragraphs(chapter().text).forEach((p, pi) => {
+      const para = el("p", "para"),
+        sentences = C.sentences(p),
+        pairs = [];
+      sentences.forEach((text, sentenceIndex) => {
+        const span = el("span", "sentence");
+        span.dataset.index = si;
+        span.dataset.text = text;
+        const b = book();
+        const sentMark =
+          b &&
+          S.favorites.find(
+            (f) =>
+              f.type === "sentence" &&
+              f.bookId === b.id &&
+              f.chapter === b.position.chapter &&
+              f.text === text &&
+              f.markStyle,
+          );
+        if (sentMark) {
+          span.classList.add("sentence-marked", "mark-" + sentMark.markStyle);
+          span.style.setProperty("--mark", sentMark.markColor || "#87915d");
+        }
+        tokenize(span, text);
+        span.append(document.createTextNode(" "));
+        bindSentence(span, si, text);
+        si++;
+        if (mode === "learn") {
+          const pair = el("span", "sentence-pair");
+          pair.append(
+            span,
+            button(
+              "译",
+              () => requestPairTranslation(pair),
+              "sentence-translate",
+            ),
+          );
+          para.append(pair);
+          pairs.push(pair);
+          learningBlocks.push({
+            para: pair,
+            text,
+            index: Number(span.dataset.index),
+          });
+        } else para.append(span);
+      });
+      if (mode === "learn") {
+        const translateButton = button(
+          "逐句翻译",
+          () => translatePairs(pairs),
+          "translate-toggle",
+        );
+        para.append(translateButton);
+        if (S.settings.translationMode === "cached")
+          for (const pair of pairs) {
+            const span = pair.querySelector(".sentence"),
+              value =
+                S.translationCache[translationCacheKey(span.dataset.text)];
+            if (value) pair.append(el("span", "translation", value));
+          }
+      }
+      r.append(para);
+    });
+    if (!si) r.append(el("p", "muted", "本章节没有可读文本"));
+    $("main").append(r);
+    // Learning mode renders aligned source/translation pairs at sentence granularity.
+    if (
+      mode === "learn" &&
+      S.settings.translationMode === "auto" &&
+      typeof IntersectionObserver !== "undefined"
+    ) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries)
+            if (entry.isIntersecting) {
+              observer.unobserve(entry.target);
+              requestPairTranslation(entry.target);
+            }
+          if (!r.isConnected) observer.disconnect();
+        },
+        { root: r, rootMargin: "80px" },
+      );
+      readingObserver = observer;
+      learningBlocks.forEach((item) => {
+        if (!item.para.querySelector(".translation"))
+          observer.observe(item.para);
+      });
+    }
+    r.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        b.position.scroll = r.scrollTop;
+        b.position.fraction =
+          r.scrollTop / Math.max(1, r.scrollHeight - r.clientHeight);
+        const visible = Array.from(r.querySelectorAll(".sentence")).find(
+          (n) =>
+            n.getBoundingClientRect().bottom >
+            r.getBoundingClientRect().top + 20,
+        );
+        if (visible && !speech.playing)
+          currentSentence = Number(visible.dataset.index);
+        remember();
+        updateProgress();
+      }, 150);
+    });
+    ["pointerdown", "wheel", "keydown"].forEach((t) =>
+      r.addEventListener(t, interaction, { passive: true }),
+    );
+    if (S.settings.layout === "page" && mode !== "listen") {
+      r.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          if (Math.abs(e.deltaY) > 5) turnPage(e.deltaY > 0 ? 1 : -1);
+        },
+        { passive: false },
+      );
+      let tx = 0,
+        ty = 0;
+      r.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length === 1) {
+            tx = e.touches[0].clientX;
+            ty = e.touches[0].clientY;
+          }
+        },
+        { passive: true },
+      );
+      r.addEventListener(
+        "touchmove",
+        (e) => {
+          if (e.touches.length === 1) e.preventDefault();
+        },
+        { passive: false },
+      );
+      r.addEventListener(
+        "touchend",
+        (e) => {
+          if (!e.changedTouches.length) return;
+          const dx = tx - e.changedTouches[0].clientX,
+            dy = ty - e.changedTouches[0].clientY;
+          if (Math.max(Math.abs(dx), Math.abs(dy)) > 45) {
+            longFired = true;
+            turnPage((Math.abs(dx) > Math.abs(dy) ? dx : dy) > 0 ? 1 : -1);
+          }
+        },
+        { passive: true },
+      );
+    }
+    const bottom = el("div", "reader-bottom");
+    const bar = el("div", "progress"),
+      fill = el("i");
+    fill.id = "readProgress";
+    bar.append(fill);
+    bottom.append(bar);
+    const row = el("div", "row");
+    add(
+      row,
+      button("‹", () => turnPage(-1), "icon"),
+    );
+    const middle = el("div");
+    middle.style.textAlign = "center";
+    const info = el("small");
+    info.id = "progressText";
+    middle.append(info);
+    if (mode === "listen") {
+      const label = button(
+        S.settings.listenMode === "alternating" ? "英 / 中交替 ▾" : "全英文 ▾",
+        listenSettings,
+        "listen-label",
+      );
+      middle.append(el("br"), label);
+    }
+    row.append(middle);
+    if (mode === "listen") {
+      const play = button("▶ 播放", toggleListen, "primary");
+      play.id = "playButton";
+      row.append(play);
+    } else {
+      const auto = button("自动翻页", toggleAuto, "pill");
+      auto.id = "autoButton";
+      row.append(auto);
+    }
+    row.append(button("›", () => turnPage(1), "icon"));
+    bottom.append(row);
+    $("main").append(bottom);
+    requestAnimationFrame(() => {
+      r.scrollTop = b.position.scroll || 0;
+      updateProgress();
+      highlight(false);
+    });
+    style();
+  }
+  function tokenize(parent, text) {
+    const highlightsEnabled =
+      mode === "read"
+        ? S.settings.highlightRead !== false
+        : mode === "learn"
+          ? S.settings.highlightLearn !== false
+          : S.settings.highlightListen !== false;
+    const marks = highlightsEnabled ? C.matches(text, S.lists, S.settings) : [];
+    let pos = 0;
+    function words(str, offset) {
+      const re = /[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
+      let last = 0,
+        m;
+      while ((m = re.exec(str))) {
+        if (m.index > last)
+          parent.append(document.createTextNode(str.slice(last, m.index)));
+        const w = el("span", "word", m[0]);
+        w.dataset.word = m[0];
+        parent.append(w);
+        last = m.index + m[0].length;
+      }
+      if (last < str.length)
+        parent.append(document.createTextNode(str.slice(last)));
+    }
+    for (const m of marks) {
+      if (m.start > pos) words(text.slice(pos, m.start), pos);
+      const markStyle = (m.entry && m.entry.style) || m.list.style || "text";
+      const markColor = (m.entry && m.entry.color) || m.list.color || "#87915D";
+      const n = el(
+        "span",
+        "word wordmark mark-" + markStyle,
+        text.slice(m.start, m.end),
+      );
+      n.style.setProperty(
+        "--mark",
+        /^#[0-9a-f]{6}$/i.test(markColor) ? markColor : "#87915D",
+      );
+      n.dataset.word = text.slice(m.start, m.end);
+      n.dataset.list = m.list.id;
+      n.title = m.list.name;
+      parent.append(n);
+      pos = m.end;
+    }
+    if (pos < text.length) words(text.slice(pos), pos);
+  }
+  function bindSentence(n, index, text) {
+    let startX = 0,
+      startY = 0;
+    // Long-press anywhere in a sentence opens its action menu; tap a word to look it up.
+    n.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 && e.pointerType === "mouse") return;
+      longFired = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      clearTimeout(longTimer);
+      longTimer = setTimeout(() => {
+        longFired = true;
+        currentSentence = index;
+        sentenceActions(text);
+      }, 550);
+    });
+    n.addEventListener("pointermove", (e) => {
+      if (
+        Math.abs(e.clientX - startX) > 10 ||
+        Math.abs(e.clientY - startY) > 10
+      )
+        clearTimeout(longTimer);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((t) =>
+      n.addEventListener(t, () => clearTimeout(longTimer)),
+    );
+    n.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (!longFired) {
+        currentSentence = index;
+        sentenceActions(text);
+        longFired = true;
+      }
+    });
+    n.addEventListener("click", (e) => {
+      if (longFired) {
+        longFired = false;
+        return;
+      }
+      const w = e.target.closest("[data-word]");
+      currentSentence = index;
+      if (w) {
+        if (mode === "read" && S.settings.readLookup === false) return;
+        lookup(w.dataset.word, text, w);
+      } else if (mode === "listen") {
+        stopSpeech();
+        highlight(false);
+      }
+    });
+  }
+  function updateProgress() {
+    const b = book();
+    if (!b) return;
+    const p = $("progressText"),
+      f = $("readProgress");
+    if (p)
+      p.textContent =
+        b.position.chapter +
+        1 +
+        " / " +
+        b.chapters.length +
+        " 章 · " +
+        progress(b) +
+        "%";
+    if (f) f.style.width = progress(b) + "%";
+  }
+  function changeChapter(index) {
+    const b = book();
+    if (index < 0 || index >= b.chapters.length) {
+      toast(index < 0 ? "已经是开篇" : "已到全书末尾");
+      return false;
+    }
+    pause();
+    b.position = { chapter: index, scroll: 0, sentence: 0 };
+    currentSentence = 0;
+    translationVisible.clear();
+    save();
+    render();
+    return true;
+  }
+  function turnPage(dir, automatic = false) {
+    if (!automatic) pause();
+    const r = $("reading");
+    if (!r) return false;
+    if (dir > 0 && r.scrollTop + r.clientHeight >= r.scrollHeight - 8)
+      return changeChapter(book().position.chapter + 1);
+    if (dir < 0 && r.scrollTop < 8)
+      return changeChapter(book().position.chapter - 1);
+    r.scrollBy({ top: dir * r.clientHeight * 0.86, behavior: "smooth" });
+    return true;
+  }
+  function toggleAuto() {
+    if (autoTimer) {
+      pauseAuto();
+      return;
+    }
+    stopSpeech();
+    if (!$("reading")) return;
+    const seconds = Math.max(5, Number(S.settings.autoSeconds) || 20);
+    autoTimer = setInterval(() => {
+      const r = $("reading");
+      if (!r) return pauseAuto();
+      if (r.scrollTop + r.clientHeight >= r.scrollHeight - 8) {
+        const idx = book().position.chapter + 1;
+        if (idx >= book().chapters.length) {
+          pauseAuto();
+          toast("本书已读完");
+        } else {
+          changeChapter(idx);
+          toggleAuto();
+        }
+      } else turnPage(1, true);
+    }, seconds * 1000);
+    $("autoButton").textContent = "暂停 · " + seconds + "s";
+    toast("自动翻页已开启；触摸正文或打开工具会暂停");
+  }
+  function toc() {
+    const n = showSheet("章节目录"),
+      b = book();
+    b.chapters.forEach((c, i) => {
+      const row = button(
+        (i + 1).toString().padStart(2, "0") + "  " + c.title,
+        () => {
+          closeSheet();
+          changeChapter(i);
+        },
+        "setting-row",
+      );
+      row.style.width = "100%";
+      row.style.textAlign = "left";
+      if (i === b.position.chapter) row.style.color = "var(--accent)";
+      n.append(row);
+    });
+  }
+  function search() {
+    const n = showSheet("在书中寻找"),
+      q = input("");
+    q.placeholder = "输入单词或句子";
+    const result = el("div", "search-results");
+    add(n, label("原文全文搜索", q), result);
+    let timer;
+    q.oninput = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        result.replaceChildren();
+        const query = q.value.trim().toLowerCase();
+        if (query.length < 2) {
+          result.append(el("p", "muted", "至少输入 2 个字符"));
+          return;
+        }
+        let total = 0;
+        book().chapters.forEach((c, ci) => {
+          C.paragraphs(c.text)
+            .flatMap(C.sentences)
+            .forEach((s, si) => {
+              if (s.toLowerCase().includes(query) && total < 100) {
+                total++;
+                const b = button(
+                  "",
+                  () => jump({ chapter: ci, sentence: si, scroll: 0 }),
+                  "",
+                );
+                add(b, el("small", "", c.title), el("span", "", s));
+                result.append(b);
+              }
+            });
+        });
+        result.prepend(
+          el("p", "muted", "找到 " + total + " 条（最多显示 100 条）"),
+        );
+      }, 200);
+    };
+    q.focus();
+  }
+  function jump(loc) {
+    openBook(S.currentBookId, loc);
+    requestAnimationFrame(() => highlight(true));
+  }
+  function highlight(scroll) {
+    const r = $("reading");
+    if (!r) return;
+    r.querySelectorAll(".sentence.current").forEach((n) =>
+      n.classList.remove("current"),
+    );
+    const n = r.querySelector('[data-index="' + currentSentence + '"]');
+    if (n) {
+      if (mode === "listen") n.classList.add("current");
+      if (scroll) n.scrollIntoView({ block: "center", behavior: "smooth" });
+    }
+    book().position.sentence = currentSentence;
+    save();
+  }
+  function addBookmark() {
+    const loc = position();
+    if (
+      !S.bookmarks.some(
+        (x) =>
+          x.bookId === loc.bookId &&
+          x.chapter === loc.chapter &&
+          x.sentence === loc.sentence,
+      )
+    ) {
+      S.bookmarks.unshift(
+        Object.assign(
+          {
+            id: uid(),
+            text: allSentences()[currentSentence] || chapter().title,
+            createdAt: Date.now(),
+          },
+          loc,
+        ),
+      );
+      save();
+      toast("已把这一页折好");
+    } else toast("这里已有书签");
+  }
+  function uid() {
+    return (
+      Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8)
+    );
+  }
+  function context(text) {
+    return JSON.stringify(
+      Object.assign(position(), {
+        sentence: text || allSentences()[currentSentence] || "",
+        chapterText: chapter() ? chapter().text.slice(0, 1500) : "",
+        translationStyle: S.settings.translationStyle || "faithful",
+        translationCustomStyle: String(
+          S.settings.translationCustomStyle || "",
+        ).slice(0, 400),
+      }),
+    );
+  }
+  function configured() {
+    return !!(
+      S.settings.ai.baseURL &&
+      S.settings.ai.model &&
+      S.settings.ai.key
+    );
+  }
+  function ask(kind, text, ctx, cb) {
+    const contextPayload =
+      typeof ctx === "string" ? ctx : JSON.stringify(ctx || {});
+    const local =
+      (kind === "translate" && S.settings.translationProvider !== "cloud") ||
+      (kind === "lookup" && S.settings.wordAIProvider === "local");
+    if (kind === "lookup" && S.settings.wordAIProvider === "off") {
+      cb(null, "语境AI已关闭，可在设置中开启");
+      return null;
+    }
+    if (
+      local &&
+      (!A ||
+        typeof A[kind === "lookup" ? "localLookup" : "localTranslate"] !==
+          "function")
+    ) {
+      cb(null, "请更新支持本机模型的安卓版本，并到设置下载或导入模型。");
+      return;
+    }
+    if (!local && !configured()) {
+      cb(
+        null,
+        "尚未配置 AI。请在设置中填写服务地址、模型与 API Key；不会生成虚构译文。",
+      );
+      return;
+    }
+    if (!A) {
+      cb(null, "AI 请求仅在 Android 应用中可用");
+      return;
+    }
+    if (!local) save(true);
+    const id = "ui-" + ++requestSeq + "-" + Date.now();
+    const timer = setTimeout(
+      () => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          if (A && A.cancelRequest) A.cancelRequest(id);
+          cb(
+            null,
+            local
+              ? "本机翻译超时，已请求取消；请缩短段落或选择更小模型，不会自动转交云端。"
+              : "请求超时，已取消本机请求；服务端可能已产生用量，请检查网络和配置后重试",
+          );
+        }
+      },
+      kind === "lookup" ? 90000 : local ? 300000 : 60000,
+    );
+    pending.set(id, { cb, timer, kind, local });
+    try {
+      if (local)
+        A[kind === "lookup" ? "localLookup" : "localTranslate"](
+          id,
+          text,
+          contextPayload,
+        );
+      else A[kind](id, text, contextPayload);
+    } catch (e) {
+      clearTimeout(timer);
+      pending.delete(id);
+      cb(null, e.message);
+    }
+    return id;
+  }
+  function cancelPendingTranslations(message, localOnly) {
+    for (const [id, p] of pending)
+      if (["translate", "lookup"].includes(p.kind) && (!localOnly || p.local)) {
+        clearTimeout(p.timer);
+        pending.delete(id);
+        if (A && typeof A.cancelRequest === "function") A.cancelRequest(id);
+        p.cb(null, message);
+      }
+  }
+  function translationCacheKey(text) {
+    return (
+      "t:" +
+      text +
+      "|" +
+      (S.settings.translationProvider || "local") +
+      "|" +
+      (S.settings.translationStyle || "faithful") +
+      "|" +
+      String(S.settings.translationCustomStyle || "").slice(0, 400)
+    );
+  }
+  function translation(text, cb) {
+    const key = translationCacheKey(text);
+    if (Object.prototype.hasOwnProperty.call(S.translationCache, key)) {
+      cb(String(S.translationCache[key]), null);
+      return;
+    }
+    ask("translate", text, context(text), (value, error) => {
+      if (!error && value) {
+        S.translationCache[key] = String(value);
+        save();
+      }
+      cb(value, error);
+    });
+  }
+  function translationStyleControls(parent) {
+    const styles = [
+      ["faithful", "忠实自然 · 默认"],
+      ["concise", "简洁"],
+      ["literary", "较有文采 · 不增删内容"],
+      ["literal", "偏直译"],
+    ];
+    parent.append(
+      label(
+        "翻译风格",
+        select(styles, S.settings.translationStyle || "faithful", (value) => {
+          S.settings.translationStyle = value;
+          save();
+        }),
+      ),
+    );
+    const custom = input(S.settings.translationCustomStyle || "");
+    custom.maxLength = 400;
+    custom.placeholder =
+      "可选：短句说明偏好，例如更正式；不得要求添加原文没有的事实";
+    custom.onchange = () => {
+      S.settings.translationCustomStyle = custom.value.slice(0, 400);
+      save();
+    };
+    parent.append(
+      label("补充风格偏好（最多400字）", custom),
+      el(
+        "small",
+        "muted",
+        "风格仅调整措辞；应用要求模型保留事实、否定、时态与语气，不保证小模型始终遵循。",
+      ),
+    );
+  }
+  function updateLocalModelDemand() {
+    if (A && typeof A.setLocalModelEnabled === "function")
+      A.setLocalModelEnabled(
+        S.settings.translationProvider === "local" ||
+          S.settings.wordAIProvider === "local",
+      );
+  }
+  function mountWordAI(parent) {
+    const box = el("section", "card word-ai-settings");
+    box.append(
+      el("h3", "", "上下文单词解释"),
+      el(
+        "p",
+        "muted card-intro",
+        "离线词库释义优先；语境解释模型可单独选择，不会覆盖原词典。",
+      ),
+    );
+    const selectProvider = select(
+      [
+        ["local", "本机模型 · 不联网"],
+        ["cloud", "我明确选择的联网模型"],
+        ["off", "关闭语境 AI，只看离线词库"],
+      ],
+      S.settings.wordAIProvider || "local",
+      (v) => {
+        cancelPendingTranslations("语境AI来源已切换。", false);
+        S.settings.wordAIProvider = v;
+        save(true);
+        updateLocalModelDemand();
+      },
+    );
+    box.append(label("单词语境AI来源", selectProvider));
+    toggleRow(
+      box,
+      "离线释义后自动补语境",
+      "仅当对应模型已就绪；联网源自动补充仅在你选择联网且配置后运行。",
+      S.settings.wordAIAuto !== false,
+      (v) => {
+        S.settings.wordAIAuto = v;
+        save();
+      },
+    );
+    detailsBlock(
+      box,
+      "说明与更多",
+      el(
+        "p",
+        "muted",
+        "词语在当前句中的意思和搭配由你选择的模型另行生成，明确标注为参考，不会覆盖原词典。选择联网后查询会发送该单词及所在句，可能产生费用；本机失败绝不自动转云端。",
+      ),
+    );
+    parent.append(box);
+    updateLocalModelDemand();
+  }
+  function translationStyleCard() {
+    const box = el("section", "card translation-style-settings");
+    box.append(
+      el("h3", "", "整句翻译风格"),
+      el(
+        "p",
+        "muted card-intro",
+        "仅针对整句与段落翻译生效；调整译文措辞风格偏好。",
+      ),
+    );
+    translationStyleControls(box);
+    return box;
+  }
+  function requestPairTranslation(pair) {
+    if (
+      !pair ||
+      !pair.isConnected ||
+      pair.querySelector(".translation") ||
+      queuedPairs.has(pair)
+    )
+      return;
+    queuedPairs.add(pair);
+    pairQueue.push(pair);
+    drainPairQueue();
+  }
+  function drainPairQueue() {
+    while (pairTranslationsActive < 2 && pairQueue.length) {
+      const pair = pairQueue.shift();
+      if (!pair.isConnected) {
+        queuedPairs.delete(pair);
+        continue;
+      }
+      const source = pair.querySelector(".sentence"),
+        text = source && source.dataset.text;
+      if (!text || pair.querySelector(".translation")) {
+        queuedPairs.delete(pair);
+        continue;
+      }
+      const out = el("span", "translation"),
+        valueNode = el("span", "translation-value", "正在翻译…"),
+        actions = el("span", "translation-actions");
+      out.append(valueNode, actions);
+      pair.append(out);
+      actions.append(
+        button(
+          "重译",
+          () => {
+            delete S.translationCache[translationCacheKey(text)];
+            queuedPairs.delete(pair);
+            out.remove();
+            requestPairTranslation(pair);
+          },
+          "pill",
+        ),
+        button(
+          "编辑",
+          () => {
+            const sheet = showSheet("校订本句译文"),
+              area = el("textarea");
+            area.value =
+              S.translationCache[translationCacheKey(text)] ||
+              valueNode.textContent;
+            add(
+              sheet,
+              el("div", "quote", text),
+              label("本机译文", area),
+              button(
+                "保存校订",
+                () => {
+                  if (!area.value.trim()) return toast("译文不能为空");
+                  S.translationCache[translationCacheKey(text)] =
+                    area.value.trim();
+                  valueNode.textContent = area.value.trim();
+                  save();
+                  closeSheet();
+                },
+                "primary",
+              ),
+            );
+          },
+          "pill",
+        ),
+      );
+      pairTranslationsActive++;
+      translation(text, (value, error) => {
+        if (valueNode.isConnected)
+          valueNode.textContent = error || value || "未返回译文";
+        queuedPairs.delete(pair);
+        pairTranslationsActive = Math.max(0, pairTranslationsActive - 1);
+        drainPairQueue();
+      });
+    }
+  }
+  function translatePairs(pairs) {
+    pauseAuto();
+    for (const pair of pairs) requestPairTranslation(pair);
+  }
+  function learningPreferences() {
+    const n = showSheet("双语学习设置");
+    translationStyleControls(n);
+    n.append(
+      label(
+        "译文显示",
+        select(
+          [
+            ["click", "按需逐句翻译 · 默认"],
+            ["auto", "自动逐句翻译"],
+            ["cached", "只显示已有逐句缓存"],
+          ],
+          S.settings.translationMode || "click",
+          (value) => {
+            S.settings.translationMode = value;
+            save();
+          },
+        ),
+      ),
+    );
+    n.append(
+      el(
+        "p",
+        "notice",
+        "双语模式保持一句原文对应一句译文。自动模式将句子发给你明确选择的本机或联网模型；联网服务可能产生费用，翻译会缓存到本机。",
+      ),
+    );
+    n.append(
+      button(
+        "应用",
+        () => {
+          remember();
+          closeSheet();
+          render();
+        },
+        "primary",
+      ),
+    );
+  }
+  function toggleTranslation(para, text, index) {
+    pauseAuto();
+    const existing = para.querySelector(".translation");
+    if (existing) {
+      existing.remove();
+      para.querySelector(".translate-toggle").textContent = "显示段落译文";
+      return;
+    }
+    const n = el("span", "translation"),
+      output = el("span", "", "正在请求译文…"),
+      actions = el("span", "translation-actions");
+    n.append(output, actions);
+    para.append(n);
+    para.querySelector(".translate-toggle").textContent = "隐藏段落译文";
+    const load = () => {
+      output.textContent = "正在请求译文…";
+      translation(text, (value, error) => {
+        if (n.isConnected) output.textContent = error || value || "未返回译文";
+      });
+    };
+    actions.append(
+      button(
+        "重译",
+        () => {
+          delete S.translationCache[translationCacheKey(text)];
+          load();
+        },
+        "pill",
+      ),
+      button(
+        "编辑",
+        () => {
+          const sheet = showSheet("校订译文"),
+            area = el("textarea");
+          area.value = S.translationCache[translationCacheKey(text)] || "";
+          add(
+            sheet,
+            el("div", "quote", text),
+            label("本机译文", area),
+            button(
+              "保存校订",
+              () => {
+                if (!area.value.trim()) return toast("译文不能为空");
+                S.translationCache[translationCacheKey(text)] =
+                  area.value.trim();
+                output.textContent = area.value.trim();
+                save();
+                closeSheet();
+              },
+              "primary",
+            ),
+          );
+        },
+        "pill",
+      ),
+    );
+    load();
+  }
+  function getOrCreateVocabList() {
+    let list = S.lists.find((l) => l.name === "生词本" && l.kind === "study");
+    if (!list) {
+      list = {
+        id: "list-vocab-" + Date.now().toString(36),
+        name: "生词本",
+        kind: "study",
+        color: "#87915d",
+        priority: 10,
+        enabled: true,
+        style: "underline",
+        entries: [],
+      };
+      S.lists.unshift(list);
+    }
+    return list;
+  }
+  function findWordInVocabList(word) {
+    if (!word) return null;
+    const list = S.lists.find((l) => l.name === "生词本" && l.kind === "study");
+    if (!list) return null;
+    const w = word.toLowerCase();
+    const entry = (list.entries || []).find((e) => e.word.toLowerCase() === w);
+    return entry ? { list, entry } : null;
+  }
+  function findWordInWordlists(word) {
+    if (!word) return null;
+    const w = word.toLowerCase();
+    for (const list of S.lists) {
+      if (list.enabled === false) continue;
+      const entry = (list.entries || []).find(
+        (e) => e.word.toLowerCase() === w,
+      );
+      if (entry) return { list, entry };
+    }
+    return null;
+  }
+  function manualEntry(word) {
+    const lists = S.lists
+      .slice()
+      .sort((a, b) => (Number(b.priority) || 0) - (Number(a.priority) || 0));
+    const key = word.toLowerCase();
+    for (const list of lists) {
+      const entry = list.entries.find(
+        (e) =>
+          e.translation &&
+          (e.word.toLowerCase() === key ||
+            (S.settings.lemma &&
+              !/\s/.test(word) &&
+              C.lemma(e.word) === C.lemma(word))),
+      );
+      if (entry)
+        return {
+          word,
+          translation: entry.translation,
+          usage: entry.usage,
+          lemma: C.lemma(word),
+          source: list.name,
+          sourceType: "user-wordlist",
+        };
+    }
+    return null;
+  }
+  function lookup(word, text, target) {
+    stopSpeech();
+    const n = showAnchored(target),
+      spot = position();
+    selected = { type: "word", text: word, context: text, position: spot };
+    const head = el("div", "word-popup-heading");
+    head.append(
+      el("strong", "", word),
+      button("◖))", () => speakManual(word, "en-US"), "pill word-popup-speak"),
+    );
+    const meaningActions = el("div", "word-popup-inline-actions");
+    const sentenceTranslation = el("div", "word-popup-translation");
+    const wordMarkConfig = el("div", "word-mark-config");
+    wordMarkConfig.hidden = true;
+
+    const translateSentenceBtn = button(
+      "翻译整句",
+      () => {
+        sentenceTranslation.replaceChildren(
+          el("small", "muted", "正在翻译整句…"),
+        );
+        const gen = sheetGeneration;
+        translation(text, (value, error) => {
+          if (gen === sheetGeneration)
+            sentenceTranslation.replaceChildren(
+              el("p", "", error || value || "未返回译文"),
+            );
+        });
+      },
+      "pill",
+    );
+
+    const vocabBtn = button("＋ 生词本", () => toggleVocab(), "pill");
+    const markBtn = button(
+      "✎ 标记",
+      () => {
+        wordMarkConfig.hidden = !wordMarkConfig.hidden;
+      },
+      "pill",
+    );
+
+    function updateWordMarksUi() {
+      const inVocab = findWordInVocabList(word);
+      if (inVocab) {
+        vocabBtn.textContent = "✓ 生词本";
+        vocabBtn.classList.add("active");
+      } else {
+        vocabBtn.textContent = "＋ 生词本";
+        vocabBtn.classList.remove("active");
+      }
+      const match = findWordInWordlists(word);
+      if (match) {
+        const st =
+          (match.entry && match.entry.style) || match.list.style || "underline";
+        const stName =
+          st === "underline" ? "下划线" : st === "background" ? "底色" : "文字";
+        markBtn.textContent = "✎ " + stName;
+        markBtn.classList.add("active");
+      } else {
+        markBtn.textContent = "✎ 标记";
+        markBtn.classList.remove("active");
+      }
+    }
+
+    function toggleVocab() {
+      const inVocab = findWordInVocabList(word);
+      const list = getOrCreateVocabList();
+      if (inVocab) {
+        list.entries = list.entries.filter(
+          (e) => e.word.toLowerCase() !== word.toLowerCase(),
+        );
+        C.invalidateMatches();
+        save();
+        render();
+        toast("已从生词本移除");
+      } else {
+        const trans = (entry && entry.translation) || "";
+        list.entries.unshift({
+          word,
+          translation: trans,
+          usage: "",
+          style: "underline",
+          color: "#87915d",
+        });
+        C.invalidateMatches();
+        save();
+        render();
+        toast("已加入生词本（下划线标记）");
+      }
+      updateWordMarksUi();
+    }
+
+    function applyWordMark(st, col) {
+      const match = findWordInWordlists(word);
+      const list = match ? match.list : getOrCreateVocabList();
+      let item = match ? match.entry : null;
+      if (!item) {
+        item = {
+          word,
+          translation: (entry && entry.translation) || "",
+          usage: "",
+          style: st || "underline",
+          color: col || "#87915d",
+        };
+        list.entries.unshift(item);
+      } else {
+        if (st) item.style = st;
+        if (col) item.color = col;
+      }
+      C.invalidateMatches();
+      save();
+      render();
+      toast("已更新单词标记");
+      updateWordMarksUi();
+    }
+
+    const wStyleRow = el("div", "mark-style-row");
+    wStyleRow.append(el("small", "muted", "样式："));
+    [
+      ["underline", "下划线"],
+      ["background", "底色"],
+      ["text", "文字色"],
+    ].forEach(([st, stLabel]) => {
+      wStyleRow.append(button(stLabel, () => applyWordMark(st, null), "pill"));
+    });
+
+    const wColorRow = el("div", "mark-color-row");
+    wColorRow.append(el("small", "muted", "颜色："));
+    [
+      ["#87915d", "苔绿"],
+      ["#d99b26", "暖黄"],
+      ["#d46b88", "樱粉"],
+      ["#4a89dc", "雾蓝"],
+      ["#8e44ad", "雅紫"],
+    ].forEach(([col, colName]) => {
+      const dot = el("button", "mark-color-dot");
+      dot.style.background = col;
+      dot.title = colName;
+      dot.onclick = () => applyWordMark(null, col);
+      wColorRow.append(dot);
+    });
+
+    const wClearBtn = button(
+      "清除标记",
+      () => {
+        const match = findWordInWordlists(word);
+        if (match) {
+          match.list.entries = match.list.entries.filter(
+            (e) => e.word.toLowerCase() !== word.toLowerCase(),
+          );
+          C.invalidateMatches();
+          save();
+          render();
+          toast("已清除标记");
+          updateWordMarksUi();
+        }
+        wordMarkConfig.hidden = true;
+      },
+      "pill",
+    );
+
+    add(wordMarkConfig, wStyleRow, wColorRow, wClearBtn);
+    updateWordMarksUi();
+
+    meaningActions.append(translateSentenceBtn, vocabBtn, markBtn);
+    const meanings = el("div", "word-popup-definitions");
+    meanings.setAttribute("role", "region");
+    meanings.setAttribute("aria-label", "单词释义");
+    const status = el("small", "word-popup-status", "正在查离线词库…"),
+      phrases = el("section", "word-popup-phrases"),
+      ai = el("section", "word-popup-ai"),
+      actions = el("div", "word-popup-actions");
+    add(
+      actions,
+      favoriteButton(selected, "单词"),
+      button("复制", () => native("clipboard", word), "pill"),
+    );
+    if ((S.settings.wordAIProvider || "local") !== "off")
+      actions.append(button("语境AI", () => loadAI(true), "pill"));
+    actions.append(
+      button(
+        "AI设置",
+        () => {
+          closeSheet();
+          navigate("settings");
+        },
+        "pill",
+      ),
+    );
+    add(
+      n,
+      head,
+      meaningActions,
+      wordMarkConfig,
+      sentenceTranslation,
+      meanings,
+      status,
+      phrases,
+      ai,
+      actions,
+    );
+    const gen = sheetGeneration,
+      baseKey = "d:" + word.toLowerCase() + "|" + text,
+      provider = S.settings.wordAIProvider || "local",
+      aiKey = baseKey + "|" + provider;
+    let entry = manualEntry(word),
+      aiStarted = false,
+      phrasesAsked = false;
+    function showDefinition(data) {
+      if (gen !== sheetGeneration || !data) return;
+      entry = data;
+      meanings.replaceChildren();
+      if (data.phonetic) meanings.append(el("small", "muted", data.phonetic));
+      const senses = String(data.translation || "")
+        .split(/\n+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (!senses.length)
+        meanings.append(el("p", "notice", "离线词典暂无此词释义"));
+      else
+        for (const sense of senses)
+          meanings.append(el("div", "dictionary-meaning", sense));
+      if (data.usage)
+        meanings.append(el("small", "muted", "词典标签：" + data.usage));
+      if (data.sourceType === "wiktionary") {
+        meanings.append(
+          el("small", "muted", "中文维基词典 · 离线 · CC BY-SA 4.0"),
+        );
+        meanings.append(
+          button("来源与许可", dictionaryDetails, "word-popup-source"),
+        );
+      } else if (data.sourceType === "user-wordlist")
+        meanings.append(
+          el("small", "muted", "自定义词库 · " + (data.source || "")),
+        );
+      selected.definition = data;
+      const old = favoriteRecord(selected);
+      if (old) {
+        old.definition = data;
+        save();
+      }
+      if (Array.isArray(data.phrases)) showPhrases(data.phrases);
+    }
+    function showPhrases(rows) {
+      if (gen !== sheetGeneration || !Array.isArray(rows) || !rows.length)
+        return;
+      phrases.replaceChildren(el("strong", "", "相关短语 · 离线词库"));
+      for (const p of rows.slice(0, 6)) {
+        const row = el("div", "related-phrase");
+        row.append(
+          el("span", "related-phrase-en", p.phrase || ""),
+          el("span", "related-phrase-zh", p.translation || ""),
+        );
+        if (p.source) row.append(el("small", "muted", "来源：" + p.source));
+        phrases.append(row);
+      }
+    }
+    function related() {
+      if (phrasesAsked || !A || typeof A.offlinePhrases !== "function") return;
+      phrasesAsked = true;
+      const id = "phrases-" + ++requestSeq + "-" + Date.now(),
+        timer = setTimeout(() => pending.delete(id), 20000);
+      pending.set(id, {
+        kind: "offline-phrases",
+        timer,
+        cb: (raw, error) => {
+          if (gen !== sheetGeneration || error || !raw) return;
+          try {
+            showPhrases(typeof raw === "string" ? JSON.parse(raw) : raw);
+          } catch (_) {}
+        },
+      });
+      try {
+        A.offlinePhrases(id, word);
+      } catch (_) {
+        clearTimeout(timer);
+        pending.delete(id);
+      }
+    }
+    function showAI(data) {
+      if (gen !== sheetGeneration || !data) return;
+      ai.replaceChildren(
+        el("strong", "", "AI语境参考 · 非词典原文"),
+        el("div", "dictionary-meaning", data.translation || ""),
+      );
+      if (data.usage) ai.append(el("p", "", data.usage));
+      if (Array.isArray(data.phrases) && data.phrases.length) {
+        ai.append(el("small", "muted", "AI生成搭配参考"));
+        for (const p of data.phrases.slice(0, 2))
+          ai.append(
+            el("p", "", (p.phrase || "") + " · " + (p.translation || "")),
+          );
+      }
+      if (data.example)
+        ai.append(
+          el("small", "muted", "AI 模型例句 · 不保证来自原文"),
+          el("p", "", data.example),
+        );
+      if (data.exampleTranslation)
+        ai.append(el("p", "muted", data.exampleTranslation));
+    }
+    function loadAI(manual) {
+      if (aiStarted) return;
+      if (manual && S.translationCache[aiKey]) delete S.translationCache[aiKey];
+      if (provider === "off") {
+        status.textContent = "语境AI已关闭";
+        return;
+      }
+      if (provider === "cloud" && !configured()) {
+        status.textContent = "请先配置联网服务；未发起请求";
+        return;
+      }
+      if (!manual) {
+        if (
+          provider === "local" &&
+          !(
+            localModelState &&
+            localModelState.ready &&
+            localModelState.enabled &&
+            !localModelState.busy
+          )
+        )
+          return;
+        if (provider === "cloud" && S.settings.wordAIAuto !== true) return;
+      }
+      aiStarted = true;
+      status.textContent =
+        provider === "local"
+          ? "离线词义已显示；本机模型正在补充语境…"
+          : "离线词义已显示；正在请求你选定的联网服务…";
+      const cached = S.translationCache[aiKey];
+      if (cached) {
+        try {
+          showAI(JSON.parse(cached));
+          status.textContent = "离线词义 + 已缓存语境参考";
+          aiStarted = false;
+          return;
+        } catch (_) {}
+      }
+      activeWordRequest = ask(
+        "lookup",
+        word,
+        {
+          sentence: text,
+        },
+        (raw, error) => {
+          activeWordRequest = null;
+          aiStarted = false;
+          if (gen !== sheetGeneration) return;
+          if (error) {
+            status.textContent = error;
+            return;
+          }
+          let d = raw;
+          try {
+            if (typeof d === "string") d = JSON.parse(d);
+          } catch (_) {
+            status.textContent = "AI响应格式无效";
+            return;
+          }
+          if (
+            !d ||
+            typeof d !== "object" ||
+            Array.isArray(d) ||
+            typeof d.translation !== "string"
+          ) {
+            status.textContent = "AI未返回有效词义";
+            return;
+          }
+          d.sourceType = "ai";
+          S.translationCache[aiKey] = JSON.stringify(d);
+          save();
+          showAI(d);
+          status.textContent =
+            "语境参考 · " + (provider === "local" ? "本机" : "联网");
+        },
+      );
+    }
+    refreshWordAI = () => {
+      if (S.settings.wordAIAuto !== false) loadAI(false);
+    };
+    if (entry) {
+      showDefinition(entry);
+      status.textContent =
+        entry.sourceType === "user-wordlist"
+          ? "自定义离线释义"
+          : "离线词典释义";
+      related();
+      if (S.settings.wordAIAuto !== false) loadAI(false);
+    }
+    const id = entry
+      ? null
+      : offlineLookup(word, (raw, error) => {
+          if (gen !== sheetGeneration) return;
+          let d = null;
+          try {
+            if (!error && raw)
+              d = typeof raw === "string" ? JSON.parse(raw) : raw;
+          } catch (_) {
+            error = "离线词库响应格式无效";
+          }
+          if (d && typeof d === "object" && !Array.isArray(d)) {
+            showDefinition(d);
+            status.textContent = "离线释义已显示";
+            related();
+          } else if (!entry) {
+            status.textContent = error || "离线词库暂未收录";
+            meanings.replaceChildren(el("p", "notice", status.textContent));
+            related();
+          }
+          if (S.settings.wordAIAuto !== false) loadAI(false);
+        });
+    if (S.settings.autoSpeak !== false) speakManual(word, "en-US");
+    return id;
+  }
+  function offlineLookup(word, cb) {
+    if (!A || typeof A.offlineLookup !== "function") {
+      cb(null, "当前环境没有可用离线词库");
+      return null;
+    }
+    const id = "offline-" + ++requestSeq + "-" + Date.now(),
+      timer = setTimeout(() => {
+        if (pending.has(id)) {
+          pending.delete(id);
+          cb(null, "离线查询较慢，请稍后重试");
+        }
+      }, 30000);
+    pending.set(id, { cb, timer, kind: "offline" });
+    try {
+      A.offlineLookup(id, word);
+    } catch (_) {
+      clearTimeout(timer);
+      pending.delete(id);
+      cb(null, "离线词库查询失败");
+    }
+    return id;
+  }
+  function favoriteRecord(item) {
+    const p = item.position || position();
+    return S.favorites.find(
+      (f) =>
+        f.type === item.type &&
+        f.text === item.text &&
+        f.bookId === p.bookId &&
+        f.favorited !== false,
+    );
+  }
+  function sentenceMarkRecord(item) {
+    const p = item.position || position();
+    return S.favorites.find(
+      (f) =>
+        f.type === "sentence" &&
+        f.text === item.text &&
+        f.bookId === p.bookId &&
+        f.markStyle,
+    );
+  }
+  function setSentenceMark(item, style, color) {
+    const p = item.position || position();
+    let rec = S.favorites.find(
+      (f) =>
+        f.type === "sentence" && f.text === item.text && f.bookId === p.bookId,
+    );
+    if (!rec) {
+      rec = Object.assign(
+        {
+          id: uid(),
+          createdAt: Date.now(),
+          type: "sentence",
+          text: item.text,
+          context: item.context || item.text,
+          definition: null,
+          translation: item.translation || "",
+          mastered: false,
+          favorited: false,
+          markStyle: style || "underline",
+          markColor: color || "#87915d",
+        },
+        p,
+      );
+      S.favorites.unshift(rec);
+    } else {
+      rec.markStyle = style || rec.markStyle || "underline";
+      if (color) rec.markColor = color;
+    }
+    save();
+    const span = document.querySelector(
+      '.sentence[data-index="' + currentSentence + '"]',
+    );
+    if (span) {
+      span.classList.remove("mark-underline", "mark-background", "mark-wavy");
+      span.classList.add("sentence-marked", "mark-" + rec.markStyle);
+      span.style.setProperty("--mark", rec.markColor || "#87915d");
+    }
+  }
+  function removeSentenceMark(item) {
+    const p = item.position || position();
+    const rec = S.favorites.find(
+      (f) =>
+        f.type === "sentence" && f.text === item.text && f.bookId === p.bookId,
+    );
+    if (rec) {
+      rec.markStyle = null;
+      rec.markColor = null;
+      if (rec.favorited === false) {
+        S.favorites = S.favorites.filter((f) => f.id !== rec.id);
+      }
+      save();
+      const span = document.querySelector(
+        '.sentence[data-index="' + currentSentence + '"]',
+      );
+      if (span) {
+        span.classList.remove(
+          "sentence-marked",
+          "mark-underline",
+          "mark-background",
+          "mark-wavy",
+        );
+      }
+    }
+  }
+  function favoriteButton(item, kind) {
+    const node = button(
+      "",
+      () => {
+        const existing = favoriteRecord(item);
+        if (existing) {
+          existing.favorited = false;
+          if (!existing.markStyle) {
+            S.favorites = S.favorites.filter((f) => f.id !== existing.id);
+          }
+          save();
+          toast("已取消收藏");
+        } else favorite(item);
+        update();
+      },
+      "",
+    );
+    function update() {
+      const rec = favoriteRecord(item);
+      const isFav = rec && rec.favorited !== false;
+      node.textContent = isFav ? "♥ 取消收藏" : "♡ 收藏" + kind;
+      node.setAttribute("aria-pressed", String(!!isFav));
+    }
+    update();
+    return node;
+  }
+  function favorite(item) {
+    const p = item.position || position();
+    const existing = S.favorites.find(
+      (f) =>
+        f.type === item.type && f.text === item.text && f.bookId === p.bookId,
+    );
+    if (existing) {
+      if (existing.favorited === false) {
+        existing.favorited = true;
+        save();
+        toast(
+          item.type === "word"
+            ? "单词已收藏，原文语境已保留"
+            : "句子已收藏，阅读位置已保留",
+        );
+      } else {
+        toast("已在收藏中");
+      }
+      return;
+    }
+    S.favorites.unshift(
+      Object.assign(
+        {
+          id: uid(),
+          createdAt: Date.now(),
+          type: item.type,
+          text: item.text,
+          context: item.context || item.text,
+          definition: item.definition || null,
+          translation:
+            item.translation ||
+            S.translationCache[translationCacheKey(item.text)] ||
+            "",
+          mastered: false,
+          favorited: true,
+        },
+        p,
+      ),
+    );
+    save();
+    toast(
+      item.type === "word"
+        ? "单词已收藏，原文语境已保留"
+        : "句子已收藏，阅读位置已保留",
+    );
+  }
+  function sentenceActions(text) {
+    stopSpeech();
+    selected = { type: "sentence", text, context: text, position: position() };
+    const target = document.querySelector(
+      '.sentence[data-index="' + currentSentence + '"]',
+    );
+    const n = showAnchored(target);
+    const container = el("div", "sentence-translate-popup");
+    const head = el("div", "sentence-popup-head");
+    head.append(el("strong", "", "整句翻译"));
+
+    // Muted low-brightness toolbar separating actions from translation
+    const toolbar = el("div", "sentence-popup-toolbar");
+
+    // 1. 收藏句子
+    const favBtn = favoriteButton(selected, "句子");
+
+    // 2. 标记句子
+    let markTimer = null,
+      markLongFired = false;
+    const markBtn = button(
+      "✎ 标记",
+      () => {
+        if (markLongFired) {
+          markLongFired = false;
+          return;
+        }
+        toggleSentenceMark();
+      },
+      "pill",
+    );
+    markBtn.title = "点击切换标记，长按展开配置样式与颜色";
+
+    markBtn.addEventListener("pointerdown", (e) => {
+      markLongFired = false;
+      clearTimeout(markTimer);
+      markTimer = setTimeout(() => {
+        markLongFired = true;
+        sentenceMarkConfig.hidden = !sentenceMarkConfig.hidden;
+      }, 450);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((evt) =>
+      markBtn.addEventListener(evt, () => clearTimeout(markTimer)),
+    );
+
+    // 3. 朗读句子
+    const speakBtn = button("朗读", () => speakManual(text, "en-US"), "pill");
+
+    // 4. 笔记功能
+    const noteBtn = button(
+      "写笔记",
+      () => {
+        closeSheet();
+        note(text);
+      },
+      "pill",
+    );
+
+    // 5. 复制
+    const copyBtn = button("复制", () => native("clipboard", text), "pill");
+
+    add(toolbar, favBtn, markBtn, speakBtn, noteBtn, copyBtn);
+
+    const sentenceMarkConfig = el("div", "sentence-mark-config");
+    sentenceMarkConfig.hidden = true;
+
+    function updateSentenceMarkUi() {
+      const rec = sentenceMarkRecord(selected);
+      if (rec && rec.markStyle) {
+        const stName =
+          rec.markStyle === "underline"
+            ? "下划线"
+            : rec.markStyle === "background"
+              ? "底色"
+              : "波浪线";
+        markBtn.textContent = "✎ " + stName;
+        markBtn.classList.add("active");
+      } else {
+        markBtn.textContent = "✎ 标记";
+        markBtn.classList.remove("active");
+      }
+    }
+
+    function toggleSentenceMark() {
+      const rec = sentenceMarkRecord(selected);
+      if (rec && rec.markStyle) {
+        removeSentenceMark(selected);
+        toast("已清除句子标记");
+      } else {
+        setSentenceMark(selected, "underline", "#87915d");
+        toast("已添加句子下划线标记");
+      }
+      updateSentenceMarkUi();
+    }
+
+    function applySentenceMark(st, col) {
+      setSentenceMark(selected, st, col);
+      toast("已更新句子标记");
+      updateSentenceMarkUi();
+    }
+
+    const sStyleRow = el("div", "mark-style-row");
+    sStyleRow.append(el("small", "muted", "样式："));
+    [
+      ["underline", "下划线"],
+      ["background", "底色"],
+      ["wavy", "波浪线"],
+    ].forEach(([st, stLabel]) => {
+      sStyleRow.append(
+        button(stLabel, () => applySentenceMark(st, null), "pill"),
+      );
+    });
+
+    const sColorRow = el("div", "mark-color-row");
+    sColorRow.append(el("small", "muted", "颜色："));
+    [
+      ["#87915d", "苔绿"],
+      ["#d99b26", "暖黄"],
+      ["#d46b88", "樱粉"],
+      ["#4a89dc", "雾蓝"],
+      ["#8e44ad", "雅紫"],
+    ].forEach(([col, colName]) => {
+      const dot = el("button", "mark-color-dot");
+      dot.style.background = col;
+      dot.title = colName;
+      dot.onclick = () => applySentenceMark(null, col);
+      sColorRow.append(dot);
+    });
+
+    const sClearBtn = button(
+      "清除标记",
+      () => {
+        removeSentenceMark(selected);
+        toast("已清除句子标记");
+        sentenceMarkConfig.hidden = true;
+        updateSentenceMarkUi();
+      },
+      "pill",
+    );
+
+    add(sentenceMarkConfig, sStyleRow, sColorRow, sClearBtn);
+    updateSentenceMarkUi();
+
+    const status = el("div", "sentence-popup-status", "正在请求译文…");
+    const result = el("div", "sentence-popup-result");
+    add(container, head, toolbar, sentenceMarkConfig, status, result);
+    n.replaceChildren(container);
+
+    const gen = sheetGeneration;
+    translation(text, (value, error) => {
+      if (gen === sheetGeneration) {
+        status.remove();
+        result.replaceChildren(el("p", "", error || value || "未返回译文"));
+        if (!error && value) {
+          selected.translation = value;
+          const saved = favoriteRecord(selected);
+          if (saved) {
+            saved.translation = value;
+            save();
+          }
+        }
+      }
+    });
+  }
+  function note(text) {
+    const loc = position(),
+      n = showSheet("写笔记"),
+      area = el("textarea");
+    area.placeholder = "写下理解、疑问，或者被触动的原因…";
+    add(
+      n,
+      el("div", "quote", text),
+      label("阅读笔记", area),
+      button(
+        "保存笔记",
+        () => {
+          if (!area.value.trim()) {
+            toast("请先写一点内容");
+            return;
+          }
+          S.notes.unshift(
+            Object.assign(
+              {
+                id: uid(),
+                text,
+                body: area.value.trim(),
+                createdAt: Date.now(),
+              },
+              loc,
+            ),
+          );
+          save();
+          closeSheet();
+          toast("笔记已保存");
+        },
+        "primary",
+      ),
+    );
+    area.focus();
+  }
+  function speakManual(text, lang) {
+    stopSpeech();
+    if (!A) return toast("系统朗读需要 Android 环境");
+    speech = {
+      kind: "manual",
+      playing: false,
+      phase: "en",
+      generation: speech.generation + 1,
+    };
+    speech.utterance = native(
+      "speak",
+      text,
+      lang,
+      lang.startsWith("zh")
+        ? Number(S.settings.zhRate) || 0.95
+        : Number(S.settings.ttsRate) || 0.9,
+    );
+  }
+  function updatePlayer() {
+    const b = $("playButton");
+    if (b) b.textContent = speech.playing ? "Ⅱ 暂停" : "▶ 播放";
+  }
+  function toggleListen() {
+    if (speech.playing) {
+      stopSpeech();
+      return;
+    }
+    startListen();
+  }
+  function startListen() {
+    pauseAuto();
+    stopSpeech();
+    if (!A) return toast("系统朗读需要 Android 环境");
+    const sentences = allSentences();
+    if (!sentences.length) return;
+    currentSentence = Math.max(
+      0,
+      Math.min(currentSentence, sentences.length - 1),
+    );
+    speech = {
+      kind: "listen",
+      playing: true,
+      phase: "en",
+      generation: speech.generation + 1,
+    };
+    if (Number(S.settings.sleepMinutes) > 0)
+      sleepTimer = setTimeout(
+        () => {
+          stopSpeech();
+          toast("定时听读已结束");
+        },
+        Math.min(120, Number(S.settings.sleepMinutes)) * 60000,
+      );
+    speakCurrent();
+  }
+  function speakCurrent() {
+    if (!speech.playing || speech.kind !== "listen") return;
+    const sentences = allSentences();
+    if (currentSentence >= sentences.length) {
+      const b = book();
+      if (b.position.chapter + 1 >= b.chapters.length) {
+        stopSpeech();
+        toast("已听完全书");
+        return;
+      }
+      if (S.settings.stopAtChapter) {
+        stopSpeech();
+        toast("本章听读结束");
+        return;
+      }
+      b.position = { chapter: b.position.chapter + 1, scroll: 0, sentence: 0 };
+      currentSentence = 0;
+      save();
+      render();
+    }
+    highlight(true);
+    updatePlayer();
+    const text = allSentences()[currentSentence];
+    if (!text) {
+      stopSpeech();
+      return;
+    }
+    speech.phase = "en";
+    speech.utterance = native(
+      "speak",
+      text,
+      "en-US",
+      Number(S.settings.ttsRate) || 0.9,
+    );
+  }
+  function speechDone(utterance) {
+    if (utterance && utterance !== speech.utterance) return;
+    if (speech.kind === "manual") {
+      speech.kind = null;
+      return;
+    }
+    if (speech.kind !== "listen" || !speech.playing) return;
+    if (speech.phase === "waiting") return;
+    if (S.settings.listenMode === "alternating" && speech.phase === "en") {
+      speech.phase = "waiting";
+      const gen = speech.generation,
+        idx = currentSentence;
+      translation(allSentences()[idx], (value, error) => {
+        if (
+          speech.kind !== "listen" ||
+          !speech.playing ||
+          speech.generation !== gen ||
+          idx !== currentSentence
+        )
+          return;
+        if (error || !value) {
+          stopSpeech();
+          toast(error || "译文为空，已暂停听读");
+          return;
+        }
+        speech.phase = "zh";
+        speech.utterance = native(
+          "speak",
+          value,
+          "zh-CN",
+          Number(S.settings.zhRate) || 0.95,
+        );
+      });
+    } else {
+      if (!S.settings.loopSentence) currentSentence++;
+      speech.phase = "waiting";
+      const generation = speech.generation;
+      const next = () => {
+        if (
+          speech.kind === "listen" &&
+          speech.playing &&
+          speech.generation === generation
+        ) {
+          speech.phase = "en";
+          speakCurrent();
+        }
+      };
+      const delay = Math.max(
+        0,
+        Math.min(5000, Number(S.settings.pauseMs) || 0),
+      );
+      if (delay) setTimeout(next, delay);
+      else next();
+    }
+  }
+  function listenSettings() {
+    const n = showSheet("听读偏好");
+    n.append(
+      label(
+        "朗读方式",
+        select(
+          [
+            ["english", "全英文 · 只听原文"],
+            ["alternating", "英语 / 中文逐句交替"],
+          ],
+          S.settings.listenMode,
+          (v) => {
+            S.settings.listenMode = v;
+            save();
+          },
+        ),
+      ),
+    );
+    n.append(
+      el(
+        "p",
+        "notice",
+        "中文交替会使用已缓存的译文，或请求你配置的 AI 服务。没有译文时明确暂停，不会以原文冒充中文。",
+      ),
+    );
+    rateControl(n);
+    voiceControls(n);
+    toggleRow(
+      n,
+      "单句循环",
+      "完整播放当前句后重复；英中交替会两种语言一起循环。",
+      !!S.settings.loopSentence,
+      (v) => {
+        S.settings.loopSentence = v;
+        save();
+      },
+    );
+    toggleRow(
+      n,
+      "播完本章停止",
+      "不自动进入下一章。",
+      !!S.settings.stopAtChapter,
+      (v) => {
+        S.settings.stopAtChapter = v;
+        save();
+      },
+    );
+    n.append(
+      label(
+        "句间停顿",
+        select(
+          [
+            ["0", "无停顿"],
+            ["500", "0.5 秒"],
+            ["1000", "1 秒"],
+            ["2000", "2 秒"],
+          ],
+          String(S.settings.pauseMs || 0),
+          (v) => {
+            S.settings.pauseMs = Number(v);
+            save();
+          },
+        ),
+      ),
+    );
+    n.append(
+      label(
+        "定时停止",
+        select(
+          [
+            ["0", "不定时"],
+            ["5", "5 分钟"],
+            ["15", "15 分钟"],
+            ["30", "30 分钟"],
+            ["60", "60 分钟"],
+          ],
+          String(S.settings.sleepMinutes || 0),
+          (v) => {
+            S.settings.sleepMinutes = Number(v);
+            save();
+          },
+        ),
+      ),
+    );
+    n.append(
+      el(
+        "p",
+        "notice",
+        "当前版本为前台听读，切换应用或锁屏会暂停。后台音频服务将在后续版本完善。",
+      ),
+    );
+    n.append(
+      button(
+        "完成",
+        () => {
+          closeSheet();
+          render();
+        },
+        "primary",
+      ),
+    );
+  }
+  function rateControl(parent) {
+    for (const [key, title, fallback] of [
+      ["ttsRate", "英语语速", 0.9],
+      ["zhRate", "中文语速", 0.95],
+    ]) {
+      const value = Number(S.settings[key]) || fallback,
+        range = input(value, "range");
+      range.min = 0.5;
+      range.max = 1.8;
+      range.step = 0.05;
+      const row = label(title + " · " + value + "×", range);
+      range.oninput = () => {
+        S.settings[key] = Number(range.value);
+        row.firstChild.textContent = title + " · " + range.value + "×";
+        save();
+      };
+      parent.append(row);
+    }
+  }
+  function voiceControls(parent) {
+    if (
+      window.LumaOfflineVoices &&
+      typeof window.LumaOfflineVoices.mountSystemVoiceControls === "function"
+    ) {
+      window.LumaOfflineVoices.mountSystemVoiceControls(parent, {
+        settings: S.settings,
+        save,
+        stopSpeech,
+        preview: (lang) =>
+          speakManual(
+            lang === "zh"
+              ? "这是一段中文音色试听。"
+              : "This is a preview of the selected English voice.",
+            lang === "zh" ? "zh-CN" : lang || "en-US",
+          ),
+      });
+      return;
+    }
+    let voices = [];
+    try {
+      if (A && A.voices) voices = JSON.parse(A.voices());
+    } catch (e) {}
+    for (const [key, language, title] of [
+      ["enVoice", "en", "系统英语声音（仅系统源）"],
+      ["zhVoice", "zh", "系统中文声音（仅系统源）"],
+    ]) {
+      const choices = [["", "自动选择 · 优先离线"]];
+      voices
+        .filter((v) => String(v.lang).startsWith(language))
+        .forEach((v) =>
+          choices.push([v.name, v.name + (v.network ? " · 联网" : " · 离线")]),
+        );
+      parent.append(
+        label(
+          title,
+          select(choices, S.settings[key] || "", (value) => {
+            S.settings[key] = value;
+            save();
+          }),
+        ),
+      );
+    }
+    if (!voices.length)
+      parent.append(
+        el(
+          "p",
+          "muted",
+          "可选声音由系统语音引擎提供；安装语音包后重新打开此页。",
+        ),
+      );
+  }
+  function appearance() {
+    const n = showSheet("阅读排版与外观");
+    appearanceControls(n);
+  }
+  function appearanceControls(n) {
+    n.append(
+      label(
+        "阅读字体",
+        select(
+          [
+            ["Georgia", "衬线 · Georgia"],
+            ["sans-serif", "无衬线 · System"],
+            ["monospace", "等宽 · Monospace"],
+          ],
+          S.settings.font,
+          (v) => {
+            S.settings.font = v;
+            style();
+            save();
+          },
+        ),
+      ),
+    );
+    [
+      ["fontSize", "字号", 15, 34, 1, "px"],
+      ["lineHeight", "行间距", 1.3, 2.6, 0.1, ""],
+      ["paragraphSpacing", "段落间距", 0.5, 3, 0.1, "em"],
+      ["margin", "页边距", 12, 64, 2, "px"],
+      ["popoverOpacity", "弹窗不透明度（查词/翻译浮窗）", 65, 100, 1, "%"],
+    ].forEach(([key, t, min, max, step, unit]) => {
+      const x = input(S.settings[key], "range");
+      x.min = min;
+      x.max = max;
+      x.step = step;
+      const l = label(t + " · " + S.settings[key] + unit, x);
+      x.oninput = () => {
+        S.settings[key] = Number(x.value);
+        l.firstChild.textContent = t + " · " + x.value + unit;
+        style();
+        save();
+      };
+      n.append(l);
+    });
+    const colors = el("div", "row wrap");
+    [
+      ["#F7F4EB", "暖纸"],
+      ["#f0f3e8", "苔绿"],
+      ["#ffffff", "素白"],
+      ["#e8edf1", "雾蓝"],
+    ].forEach(([c, t]) => {
+      const b = button(
+        t,
+        () => {
+          S.settings.background = c;
+          S.settings.theme = "cream";
+          style();
+          save();
+        },
+        "pill",
+      );
+      b.style.border = "1px solid " + c;
+      colors.append(b);
+    });
+    colors.append(
+      button(
+        "深夜",
+        () => {
+          S.settings.theme = "dark";
+          style();
+          save();
+        },
+        "pill",
+      ),
+    );
+    n.append(label("纸张颜色", colors));
+    const custom = input(S.settings.background, "color");
+    custom.oninput = () => {
+      S.settings.background = custom.value;
+      S.settings.theme = "cream";
+      style();
+      save();
+    };
+    n.append(label("自定背景", custom));
+    const color = input(S.settings.textColor, "color");
+    color.oninput = () => {
+      S.settings.textColor = color.value;
+      style();
+      save();
+    };
+    n.append(label("原文字色（浅色模式）", color));
+    for (const [key, title] of [
+      ["darkBackground", "深色模式背景"],
+      ["darkTextColor", "深色模式文字"],
+    ]) {
+      const field = input(S.settings[key], "color");
+      field.oninput = () => {
+        S.settings[key] = field.value;
+        S.settings.theme = "dark";
+        style();
+        save();
+      };
+      n.append(label(title, field));
+    }
+    n.append(
+      label(
+        "阅读方式",
+        select(
+          [
+            ["scroll", "连续滚动"],
+            ["page", "手动翻页"],
+          ],
+          S.settings.layout,
+          (v) => {
+            S.settings.layout = v;
+            save();
+            toast(
+              v === "page" ? "使用底部 ‹ / › 按钮逐屏翻页" : "连续滚动阅读",
+            );
+          },
+        ),
+      ),
+    );
+    const seconds = input(S.settings.autoSeconds, "number");
+    seconds.min = 5;
+    seconds.max = 300;
+    seconds.onchange = () => {
+      S.settings.autoSeconds = Math.max(
+        5,
+        Math.min(300, Number(seconds.value) || 20),
+      );
+      seconds.value = S.settings.autoSeconds;
+      save();
+    };
+    n.append(label("自动翻页间隔（秒）", seconds));
+    n.append(
+      el(
+        "p",
+        "notice",
+        "自动翻页按可视区域逐屏前进；触摸正文、查词、打开工具或离开应用即暂停。",
+      ),
+    );
+  }
+  function collections() {
+    const head = el("div", "section-head");
+    head.append(el("h2", "", "拾光 · 收藏与笔记"));
+    $("main").append(head);
+    const tabs = el("div", "tabs");
+    [
+      ["words", "单词"],
+      ["sentences", "句子"],
+      ["notes", "笔记"],
+      ["bookmarks", "书签"],
+    ].forEach(([k, t]) =>
+      tabs.append(
+        button(
+          t,
+          () => {
+            collectionTab = k;
+            render();
+          },
+          collectionTab === k ? "selected" : "",
+        ),
+      ),
+    );
+    $("main").append(tabs);
+    let entries =
+      collectionTab === "notes"
+        ? S.notes
+        : collectionTab === "bookmarks"
+          ? S.bookmarks
+          : S.favorites.filter(
+              (x) =>
+                x.type === (collectionTab === "words" ? "word" : "sentence") &&
+                x.favorited !== false,
+            );
+    if (!entries.length) {
+      empty(
+        $("main"),
+        "♡",
+        "暂无收藏",
+        "阅读时轻点单词或长按句子即可收藏、写笔记。",
+      );
+      return;
+    }
+    for (const item of entries) {
+      const card = el("article", "card");
+      add(
+        card,
+        el(
+          "small",
+          "",
+          item.bookTitle + " · " + (item.chapterTitle || "原文位置"),
+        ),
+        el("div", "quote", item.text),
+      );
+      if (item.definition && item.definition.translation)
+        card.append(el("p", "", item.definition.translation));
+      if (item.context && item.context !== item.text)
+        card.append(el("p", "muted", item.context));
+      if (item.body) card.append(el("p", "", item.body));
+      const row = el("div", "row wrap");
+      add(
+        row,
+        button(
+          "回到原文",
+          () => {
+            openBook(item.bookId, item);
+            requestAnimationFrame(() => highlight(true));
+          },
+          "pill",
+        ),
+        button("朗读", () => speakManual(item.text, "en-US"), "pill"),
+        button(
+          "删除",
+          () => {
+            if (!confirm("删除这条记录？")) return;
+            if (collectionTab === "notes")
+              S.notes = S.notes.filter((x) => x.id !== item.id);
+            else if (collectionTab === "bookmarks")
+              S.bookmarks = S.bookmarks.filter((x) => x.id !== item.id);
+            else S.favorites = S.favorites.filter((x) => x.id !== item.id);
+            save();
+            render();
+          },
+          "pill",
+        ),
+      );
+      card.append(row);
+      $("main").append(card);
+    }
+  }
+  function vocabularyHelp() {
+    const n = showSheet("自定义词库导入格式");
+    add(
+      n,
+      el(
+        "p",
+        "",
+        "自定义查词库：UTF-8 CSV，第一行为 word,translation,usage。释义不能为空；usage 可选，可写用法、来源和许可。",
+      ),
+      el(
+        "pre",
+        "license-text",
+        "word,translation,usage\napple,苹果,你的用法或来源说明\nlook up,查阅,look up a word",
+      ),
+      el(
+        "p",
+        "notice",
+        "仅有单词的 TXT 请使用高亮词单入口。自定义释义优先于内置词典，关闭高亮不会关闭查词；每文件最多 4 MiB / 20,000 条。导入前请确认拥有使用权，标注作者不能代替授权。词库保存在本机，不自动上传或分享。",
+      ),
+      button("选择查词库文件", () => native("importDictionary"), "primary"),
+      button("选择高亮词单文件", () => native("importWordlist"), "secondary"),
+    );
+  }
+  function lists() {
+    const head = el("div", "section-head");
+    add(
+      head,
+      el("h2", "", "词单与词库"),
+      button("＋ 导入词单", () => native("importWordlist"), "pill"),
+    );
+    $("main").append(head);
+    const intro = el("div", "card");
+    add(
+      intro,
+      el("h3", "", "导入词单与词库"),
+      el(
+        "p",
+        "muted",
+        "查词库使用含中文释义的 CSV；TXT 每行一词可导入为高亮词单。每文件最多 20,000 条，导入后保存在本机。",
+      ),
+      button("＋ 导入自定义词库", () => native("importDictionary"), "primary"),
+      button(
+        "导入高亮词单（TXT / CSV）",
+        () => native("importWordlist"),
+        "secondary",
+      ),
+      button("查看导入格式", vocabularyHelp, "pill"),
+    );
+    $("main").append(intro);
+    if (!S.lists.length)
+      empty(
+        $("main"),
+        "▧",
+        "暂无词单",
+        "可导入自定义词单，或在阅读查词时点击“＋ 生词本”直接收录。",
+      );
+    for (const list of S.lists) {
+      const card = el("div", "card"),
+        head = el("div", "row between"),
+        name = el("div", "row"),
+        dot = el("i", "color-dot");
+      dot.style.background = /^#[a-f0-9]{6}$/i.test(list.color)
+        ? list.color
+        : "#87915d";
+      add(name, dot, el("h3", "", list.name));
+      const check = input("", "checkbox");
+      check.checked = list.enabled !== false;
+      check.onchange = () => {
+        list.enabled = check.checked;
+        save();
+      };
+      add(head, name, check);
+      add(
+        card,
+        head,
+        el(
+          "p",
+          "muted",
+          (list.entries || []).length +
+            " 个词条 · 优先级 " +
+            (list.priority || 0) +
+            (list.kind === "dictionary"
+              ? " · 自定义查词库（勾选框仅控制高亮）"
+              : " · 高亮词单"),
+        ),
+        button("管理词单  →", () => listDetails(list), "pill"),
+      );
+      $("main").append(card);
+    }
+    const opts = el("div", "card");
+    toggleRow(
+      opts,
+      "区分大小写",
+      "启用时只匹配完全相同的大小写。",
+      S.settings.matchCase,
+      (v) => {
+        S.settings.matchCase = v;
+        save();
+      },
+    );
+    toggleRow(
+      opts,
+      "基础词形匹配",
+      "规则式匹配复数、过去式、进行式与常见不规则词；不是完整词形词典。",
+      S.settings.lemma,
+      (v) => {
+        S.settings.lemma = v;
+        save();
+      },
+    );
+    $("main").append(opts);
+  }
+  function listDetails(list) {
+    const n = showSheet("管理词单"),
+      name = input(list.name),
+      color = input(list.color || "#87915d", "color"),
+      priority = input(list.priority || 0, "number");
+    add(
+      n,
+      label("名称", name),
+      label("标记颜色", color),
+      label(
+        "标记样式",
+        select(
+          [
+            ["text", "文字颜色"],
+            ["background", "背景底色"],
+            ["underline", "下划线"],
+          ],
+          list.style || "text",
+          (v) => {
+            list.style = v;
+          },
+        ),
+      ),
+      label("优先级（数字越大越优先）", priority),
+      button("编辑全部词条", () => editWordlist(list), "pill"),
+    );
+    const results = el("div");
+    (list.entries || []).slice(0, 80).forEach((e) => {
+      const d = el("div", "list-entry");
+      add(
+        d,
+        el("strong", "", e.word),
+        el("p", "muted", e.translation || "无手动释义"),
+      );
+      results.append(d);
+    });
+    add(
+      n,
+      button(
+        "保存设置",
+        () => {
+          list.name = name.value.trim() || list.name;
+          list.color = color.value;
+          list.priority = Number(priority.value) || 0;
+          save();
+          closeSheet();
+          render();
+        },
+        "primary",
+      ),
+      button(
+        "删除词单",
+        () => {
+          if (confirm("删除此词单？")) {
+            S.lists = S.lists.filter((x) => x.id !== list.id);
+            save();
+            closeSheet();
+            render();
+          }
+        },
+        "danger",
+      ),
+      el(
+        "p",
+        "notice",
+        "重叠词条按词单优先级匹配，同一词单中长短语优先。仅预览前 80 个词条。",
+      ),
+      results,
+    );
+  }
+  function editWordlist(list) {
+    const n = showSheet("编辑词单 · " + list.name),
+      area = el("textarea");
+    const quote = (value) =>
+      '"' + String(value || "").replace(/"/g, '""') + '"';
+    area.value =
+      "word,translation,usage\n" +
+      list.entries
+        .map((e) => [e.word, e.translation, e.usage].map(quote).join(","))
+        .join("\n");
+    area.style.minHeight = "260px";
+    add(
+      n,
+      el(
+        "p",
+        "notice",
+        "每行一条。支持 CSV 格式与纯单词；保存时去重，最多 20000 条。",
+      ),
+      area,
+      button(
+        "保存词条",
+        () => {
+          const entries = C.parseList(area.value);
+          if (!entries.length) return toast("词单没有有效条目，请检查格式");
+          list.entries = entries;
+          C.invalidateMatches();
+          save();
+          closeSheet();
+          render();
+          toast("已保存 " + entries.length + " 个词条");
+        },
+        "primary",
+      ),
+    );
+  }
+  function toggleRow(parent, title, desc, value, fn) {
+    const row = el("label", "setting-row"),
+      text = el("div");
+    add(text, el("span", "", title), el("small", "", desc));
+    const cb = input("", "checkbox");
+    cb.checked = value;
+    cb.onchange = () => fn(cb.checked);
+    add(row, text, cb);
+    parent.append(row);
+  }
+  function dictionaryDetails() {
+    const n = showSheet("离线词典 · 来源与许可");
+    const body = el("div");
+    body.append(el("p", "muted", "正在读取本机词典元数据…"));
+    n.append(body);
+    if (!A || typeof A.dictionaryInfo !== "function") {
+      body.replaceChildren(
+        el("p", "notice", "请安装带离线词典的安卓版本查看完整信息。"),
+      );
+      return;
+    }
+    const id = "dictinfo-" + ++requestSeq + "-" + Date.now();
+    const timer = setTimeout(() => {
+      if (pending.has(id)) {
+        pending.delete(id);
+        body.replaceChildren(
+          el("p", "notice", "读取词典元数据超时，请稍后重试。"),
+        );
+      }
+    }, 20000);
+    pending.set(id, {
+      timer,
+      kind: "dictinfo",
+      cb: (raw, error) => {
+        if (error) {
+          body.replaceChildren(el("p", "notice", error));
+          return;
+        }
+        let info = null;
+        try {
+          info = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch (e) {}
+        if (!info || typeof info !== "object") {
+          body.replaceChildren(el("p", "notice", "本地词典元数据无效。"));
+          return;
+        }
+        body.replaceChildren(
+          el("h3", "", "中文维基词典 · 英汉离线数据"),
+          el(
+            "p",
+            "",
+            "版本：" +
+              info.dictionaryVersion +
+              "\n英文词头／短语（含词形）：" +
+              Number(info.entryCount).toLocaleString() +
+              "\n义项记录：" +
+              Number(info.senseCount).toLocaleString() +
+              "\n数据快照：" +
+              info.dumpDate,
+          ),
+          el(
+            "p",
+            "notice",
+            "释义可完全离线查询，无需账号和 API Key。中文包含繁简体，词形、专业词和短语覆盖不完整；收录多不代表出版社权威词典。发音由设备系统语音提供，不是维基音频。",
+          ),
+          el("p", "", info.copyright || "中文维基词典贡献者"),
+          el(
+            "p",
+            "",
+            "数据许可：CC BY-SA 4.0；程序代码许可与词典数据分开适用。",
+          ),
+        );
+        const links = el("div", "row wrap");
+        add(
+          links,
+          button(
+            "维基词典（联网）",
+            () => native("openSource", info.sourceUrl),
+            "pill",
+          ),
+          button(
+            "提取来源（联网）",
+            () => native("openSource", info.rawDataPage),
+            "pill",
+          ),
+          button(
+            "许可网页（联网）",
+            () => native("openSource", info.licenseUrl),
+            "pill",
+          ),
+        );
+        body.append(links);
+        for (const pair of [
+          ["署名与整理说明", info.noticeText],
+          [
+            "数据处理修改",
+            Array.isArray(info.modifications)
+              ? info.modifications.join("\n")
+              : "",
+          ],
+          ["完整 CC BY-SA 4.0 许可证（离线）", info.licenseText],
+        ]) {
+          const d = el("details", "license-details");
+          add(
+            d,
+            el("summary", "", pair[0]),
+            el("pre", "license-text", pair[1] || "未提供"),
+          );
+          body.append(d);
+        }
+      },
+    });
+    try {
+      A.dictionaryInfo(id);
+    } catch (e) {
+      clearTimeout(timer);
+      pending.delete(id);
+      body.replaceChildren(el("p", "notice", "无法读取本机词典信息。"));
+    }
+  }
+  function settings(parent) {
+    const head = el("div", "section-head");
+    head.append(el("h2", "", "设置"));
+    parent.append(head);
+    const dict = el("section", "card settings-dictionary");
+    add(
+      dict,
+      el("h3", "", "词典设置"),
+      el("p", "muted card-intro", "内置离线英汉维基词典，支持导入自定义词库。"),
+      button("导入自定义词库", () => native("importDictionary"), "primary"),
+    );
+    detailsBlock(
+      dict,
+      "说明与更多",
+      el(
+        "p",
+        "muted",
+        "优先展示离线释义，语境AI是否随后补充由单独设置决定。社区数据可能缺少部分常用词，不能代替出版社审定词典。",
+      ),
+      button("词典版本、署名与许可", dictionaryDetails, "pill"),
+      button("导入格式与使用权说明", vocabularyHelp, "pill"),
+    );
+    parent.append(dict);
+    // if (window.LumaOfflineVoices) window.LumaOfflineVoices.mount(parent, { showSheet, stopSpeech });
+    mountWordAI(parent);
+    if (window.LumaLocalModels)
+      window.LumaLocalModels.mount(parent, {
+        getProvider: () => S.settings.translationProvider,
+        setProvider: (value) => {
+          const provider = value === "cloud" ? "cloud" : "local";
+          if (provider !== S.settings.translationProvider)
+            cancelPendingTranslations(
+              "翻译来源已切换，请重新请求译文。",
+              false,
+            );
+          S.settings.translationProvider = provider;
+          save(true);
+          updateLocalModelDemand();
+        },
+        onStatus: (status) => {
+          localModelState = status;
+          if (refreshWordAI) refreshWordAI();
+        },
+        showSheet,
+      });
+    parent.append(translationStyleCard());
+    const ai = el("section", "card settings-cloud-ai");
+    add(
+      ai,
+      el("h3", "", "云端 AI · 可选"),
+      el(
+        "p",
+        "muted card-intro",
+        "仅在明确选择联网翻译或释义时使用，不会自动切换。",
+      ),
+    );
+    const url = input(S.settings.ai.baseURL),
+      model = input(S.settings.ai.model),
+      key = input(S.settings.ai.key, "password"),
+      ttsModel = input(S.settings.ai.ttsModel || "tts-1");
+    url.placeholder = "https://api.deepseek.com/v1";
+    model.placeholder = "deepseek-chat";
+    key.placeholder = "填写你的 API Key";
+    ttsModel.placeholder = "tts-1";
+    url.autocomplete = "url";
+    key.autocomplete = "off";
+    detailsBlock(
+      ai,
+      "填写云端 AI 配置",
+      el(
+        "p",
+        "muted",
+        "联网请求可能产生费用；离线失败不会自动切换云端。支持文本对话与语音合成服务。",
+      ),
+      label("Base URL（HTTPS）", url),
+      label("文本模型名称", model),
+      label("语音模型名称（默认 tts-1）", ttsModel),
+      label("API Key（不会随备份导出）", key),
+      button(
+        "保存 AI 配置",
+        () => {
+          if (url.value && !/^https:\/\//i.test(url.value.trim())) {
+            toast("请使用 HTTPS 服务地址");
+            return;
+          }
+          S.settings.ai = {
+            baseURL: url.value.trim().replace(/\/$/, ""),
+            model: model.value.trim(),
+            key: key.value.trim(),
+            ttsModel: ttsModel.value.trim() || "tts-1",
+          };
+          save(true);
+          toast("AI 配置已保存");
+        },
+        "primary",
+      ),
+    );
+    parent.append(ai);
+    const tts = el("section", "card settings-tts");
+    add(
+      tts,
+      el("h3", "", "语音与朗读"),
+      el(
+        "p",
+        "muted card-intro",
+        "支持原生高保真发音、系统 TTS 音色魔改与云端 AI 朗读。",
+      ),
+    );
+    rateControl(tts);
+    voiceControls(tts);
+    toggleRow(
+      tts,
+      "点词自动发音",
+      "单击单词时立即播放；关闭后仍可点喇叭。",
+      S.settings.autoSpeak !== false,
+      (v) => {
+        S.settings.autoSpeak = v;
+        save();
+      },
+    );
+    toggleRow(
+      tts,
+      "阅读时保持亮屏",
+      "离开阅读页面时会自动恢复。",
+      !!S.settings.keepScreenOn,
+      (v) => {
+        S.settings.keepScreenOn = v;
+        native("setKeepScreenOn", view === "reader" && v);
+        save();
+      },
+    );
+    detailsBlock(
+      tts,
+      "说明与更多",
+      el(
+        "p",
+        "muted",
+        "英式 / 美式取决于设备已安装的语音包；系统换引擎或安装语音包后请重新打开此页。",
+      ),
+      button("系统语音设置", () => native("ttsSettings"), "pill"),
+      button(
+        "试听英语",
+        () => speakManual("Every page is a new beginning.", "en-US"),
+        "pill",
+      ),
+    );
+    parent.append(tts);
+    const read = el("section", "card settings-reading");
+    add(
+      read,
+      el("h3", "", "阅读外观"),
+      el(
+        "p",
+        "muted card-intro",
+        "字体、颜色与翻页集中调整；各模式的高亮可分别开关。",
+      ),
+      button("字体、颜色与翻页设置", appearance, "primary"),
+    );
+    toggleRow(
+      read,
+      "纯阅读中允许点词",
+      "关闭后点击原文不弹出词义，长按直接查整句翻译。",
+      S.settings.readLookup !== false,
+      (v) => {
+        S.settings.readLookup = v;
+        save();
+      },
+    );
+    const popoverSlider = input(S.settings.popoverOpacity, "range");
+    popoverSlider.min = 65;
+    popoverSlider.max = 100;
+    popoverSlider.step = 1;
+    const popoverLabel = label(
+      "浮窗不透明度 · " + S.settings.popoverOpacity + "%",
+      popoverSlider,
+    );
+    popoverSlider.oninput = () => {
+      S.settings.popoverOpacity = Number(popoverSlider.value);
+      popoverLabel.firstChild.textContent =
+        "浮窗不透明度 · " + popoverSlider.value + "%";
+      save();
+    };
+    read.append(popoverLabel);
+    for (const [key, title] of [
+      ["highlightRead", "原文阅读高亮词单"],
+      ["highlightLearn", "双语学习高亮词单"],
+      ["highlightListen", "听读模式高亮词单"],
+    ])
+      toggleRow(
+        read,
+        title,
+        "只显示已勾选的自定义词单。",
+        S.settings[key] !== false,
+        (v) => {
+          S.settings[key] = v;
+          save();
+        },
+      );
+    parent.append(read);
+    const data = el("section", "card settings-data");
+    add(
+      data,
+      el("h3", "", "数据与备份"),
+      el("p", "muted card-intro", "备份含原文与私人内容，请妥善保管。"),
+      button(
+        "导出完整备份",
+        () => {
+          remember();
+          const copy = JSON.parse(JSON.stringify(S));
+          copy.settings.ai.key = "";
+          native("exportData", "LumaReader-backup.json", JSON.stringify(copy));
+        },
+        "primary",
+      ),
+    );
+    detailsBlock(
+      data,
+      "说明与更多",
+      el(
+        "p",
+        "muted",
+        "导出包括书籍、阅读位置、词单、收藏与笔记，不包含 API Key。恢复备份会覆盖当前书架和记录，建议先导出。",
+      ),
+      button(
+        "恢复备份",
+        () => {
+          if (confirm("导入备份将覆盖当前书架和记录。建议先导出备份。继续？"))
+            native("importBackup");
+        },
+        "pill",
+      ),
+    );
+    parent.append(data);
+    const cache = el("section", "card settings-cache");
+    add(
+      cache,
+      el("h3", "", "翻译缓存"),
+      el(
+        "p",
+        "muted card-intro",
+        Object.keys(S.translationCache).length +
+          " 条已保存译文，可离线再次查看。",
+      ),
+    );
+    detailsBlock(
+      cache,
+      "说明与更多",
+      el("p", "muted", "清空后需要时可重新翻译，不会影响书籍、词典或词单。"),
+      button(
+        "清空翻译缓存",
+        () => {
+          if (confirm("清空全部译文缓存？")) {
+            S.translationCache = {};
+            save();
+            render();
+          }
+        },
+        "pill",
+      ),
+    );
+    parent.append(cache);
+    const privacy = el("section", "card settings-privacy");
+    add(
+      privacy,
+      el("h3", "", "隐私与联网说明"),
+      el(
+        "p",
+        "muted card-intro",
+        "书籍、词单、收藏和笔记默认只在本机保存，不含统计或广告 SDK。",
+      ),
+    );
+    detailsBlock(
+      privacy,
+      "完整说明",
+      el(
+        "p",
+        "muted",
+        "触发 AI 翻译或释义时，选中的文字及有限上下文会发送给你配置的服务商；请只导入有权使用的内容。系统语音是否联网取决于所选语音包。导出备份不含 API 密钥，但包含原文与个人笔记。",
+      ),
+    );
+    parent.append(privacy);
+    const about = el("p", "muted", "拾页 · Luma Reader 0.7.5");
+    about.style.textAlign = "center";
+    about.style.margin = "28px 0 10px";
+    about.style.fontSize = "12px";
+    parent.append(about);
+  }
+  window.Native = {
+    back() {
+      if (!$("overlay").hidden) {
+        closeSheet();
+        return true;
+      }
+      if (view !== "library") {
+        navigate("library");
+        return true;
+      }
+      remember();
+      save(true);
+      return false;
+    },
+    pauseApp() {
+      cancelPendingTranslations(
+        "应用进入后台，本机翻译已请求暂停，请返回后重试。",
+        true,
+      );
+      remember();
+      pause();
+      save(true);
+      nativeQuietScreen(false);
+    },
+    bookImported(raw) {
+      try {
+        const b = C.normalizeBook(
+          typeof raw === "string" ? JSON.parse(raw) : raw,
+        );
+        const idx = S.books.findIndex((x) => x.id === b.id);
+        if (idx >= 0) S.books[idx] = b;
+        else S.books.unshift(b);
+        S.currentBookId = b.id;
+        save(true);
+        toast("《" + b.title + "》已加入书架");
+        if (view === "library") render();
+      } catch (e) {
+        toast("书籍导入失败：" + e.message);
+      }
+    },
+    wordlistImported(raw) {
+      try {
+        const w = typeof raw === "string" ? JSON.parse(raw) : raw;
+        const dictionaryMode = w.mode === "dictionary";
+        const parsed = C.parseList(w.text || "");
+        const entries = dictionaryMode
+          ? parsed.filter((e) => e.translation.trim())
+          : parsed;
+        if (!entries.length) {
+          toast(
+            dictionaryMode
+              ? "未找到中文释义，请导入含 word、translation 列的 CSV；纯单词 TXT 请用高亮词单入口。"
+              : "词单为空：请使用每行一词或标准 CSV",
+          );
+          return;
+        }
+        const imported = {
+          id: uid(),
+          name: String(w.name || (dictionaryMode ? "自定义词典" : "我的词单")),
+          kind: dictionaryMode ? "dictionary" : "study",
+          entries,
+          enabled: !dictionaryMode,
+          color: ["#84915c", "#c58b58", "#7d95b1", "#b58aa0"][
+            S.lists.length % 4
+          ],
+          priority: dictionaryMode ? 1 : 0,
+        };
+        const candidate = Object.assign({}, S, {
+          lists: [imported].concat(S.lists),
+        });
+        if (
+          new TextEncoder().encode(JSON.stringify(candidate)).length >
+          31 * 1024 * 1024
+        ) {
+          toast("导入后将接近本机数据上限，请先备份并移除部分书籍或词库。");
+          return;
+        }
+        S.lists.unshift(imported);
+        closeSheet();
+        save(true);
+        toast(
+          (dictionaryMode ? "已导入自定义离线词库：" : "已导入 ") +
+            entries.length +
+            " 个词条" +
+            (dictionaryMode ? "，默认不高亮" : ""),
+        );
+        if (view === "lists" || view === "reader") {
+          remember();
+          render();
+        }
+      } catch (e) {
+        toast("词单导入失败：" + e.message);
+      }
+    },
+    backupImported(raw) {
+      try {
+        const next = C.state(typeof raw === "string" ? JSON.parse(raw) : raw);
+        next.books = next.books.map(C.normalizeBook);
+        pause();
+        cancelPendingTranslations("已恢复备份，旧翻译请求已取消。", false);
+        S = next;
+        updateLocalModelDemand();
+        save(true);
+        view = "library";
+        closeSheet();
+        render();
+        toast("备份已恢复");
+      } catch (e) {
+        toast("备份格式无效：" + e.message);
+      }
+    },
+    offlinePhrasesResult(id, value, error) {
+      complete(id, value || "[]", error);
+    },
+    systemVoiceResult(id, value, error) {
+      if (
+        window.LumaOfflineVoices &&
+        window.LumaOfflineVoices.systemVoiceResult
+      )
+        window.LumaOfflineVoices.systemVoiceResult(id, value, error);
+    },
+    offlineVoiceResult(id, value, error) {
+      if (window.LumaOfflineVoices)
+        window.LumaOfflineVoices.reply(id, value, error);
+    },
+    offlineVoiceStatus(value) {
+      if (window.LumaOfflineVoices) window.LumaOfflineVoices.update(value);
+    },
+    offlineVoicePreviewResult(id, error) {
+      if (window.LumaOfflineVoices)
+        window.LumaOfflineVoices.previewResult(id, error);
+    },
+    offlineVoiceError(message) {
+      if (window.LumaOfflineVoices) window.LumaOfflineVoices.error(message);
+      toast(message);
+    },
+    voicePlaybackInterrupted() {
+      stopSpeech(false);
+    },
+    localModelResult(id, value, error) {
+      if (window.LumaLocalModels)
+        window.LumaLocalModels.reply(id, value, error);
+    },
+    localModelStatus(value) {
+      let status = value;
+      try {
+        if (typeof value === "string") status = JSON.parse(value);
+      } catch (_) {}
+      if (status && status.state === "testing")
+        cancelPendingTranslations("正在配置模型，请完成后重新请求译文。", true);
+      localModelState = status;
+      if (window.LumaLocalModels) {
+        window.LumaLocalModels.update(value);
+        if (window.LumaLocalModels.notifyStatus)
+          window.LumaLocalModels.notifyStatus(status);
+      }
+      if (status && status.ready && status.enabled && refreshWordAI)
+        refreshWordAI();
+    },
+    localModelCancelled() {
+      if (window.LumaLocalModels) window.LumaLocalModels.cancelled();
+    },
+    localModelError(message) {
+      if (window.LumaLocalModels) window.LumaLocalModels.error(message);
+      toast(message);
+    },
+    translationResult(id, value, error) {
+      complete(id, value, error);
+    },
+    lookupResult(id, value, error) {
+      complete(id, value, error);
+    },
+    offlineLookupResult(id, value, error) {
+      complete(id, value || null, error);
+    },
+    dictionaryInfoResult(id, value, error) {
+      complete(id, value || null, error);
+    },
+    speechDone,
+    speechError(message, utterance) {
+      if (utterance && utterance !== speech.utterance) return;
+      stopSpeech();
+      toast("朗读失败：" + message);
+    },
+    notice(message) {
+      toast(String(message));
+    },
+  };
+  function complete(id, value, error) {
+    const p = pending.get(String(id));
+    if (!p) return;
+    clearTimeout(p.timer);
+    pending.delete(String(id));
+    p.cb(value, error || null);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      remember();
+      pause();
+      save(true);
+      nativeQuietScreen(false);
+    } else nativeQuietScreen(view === "reader" && !!S.settings.keepScreenOn);
+  });
+  function nativeQuietScreen(v) {
+    if (A && A.setKeepScreenOn) A.setKeepScreenOn(v);
+  }
+  window.addEventListener("pagehide", () => {
+    remember();
+    pause();
+    save(true);
+  });
+  const oldRender = render;
+  render = function () {
+    oldRender();
+    nativeQuietScreen(view === "reader" && !!S.settings.keepScreenOn);
+  };
+  // Restore an already-installed local model on cold start, before Settings is opened.
+  // Otherwise an upgraded install can claim "no model configured" until the user visits Settings.
+  updateLocalModelDemand();
+  render();
+})();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>lumeread · Android 本地英文阅读器</title>
-  <meta name="description" content="lumeread 是一款本地英文阅读器，支持 EPUB 与 TXT 格式。内置离线词典、发音朗读、划线生词本与整句翻译，无广告。">
+  <title>lumeread · 本地英文阅读器 (v0.7.6)</title>
+  <meta name="description" content="lumeread 本地英文阅读器：支持 EPUB / TXT 导入、长按整句翻译、轻点离线查词与划线标记、本机离线模型与云端 AI 切换、自定义考试词库高亮及公版书源导入。">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -15,204 +15,440 @@
     <div class="container">
       <div class="nav-wrapper">
         <a href="#" class="brand">
-          <img src="icon.png" alt="lumeread logo" class="brand-icon">
-          <span class="brand-name">lumeread</span>
+          <img src="icon.png" alt="lumeread 图标" class="brand-icon">
+          <span>lumeread</span>
+          <span class="brand-ver">v0.7.6</span>
         </a>
-        <nav class="nav-actions">
-          <a href="#features" class="nav-link">功能</a>
+        <nav class="nav-actions" aria-label="主导航">
+          <a href="#showcase" class="nav-link">阅读功能</a>
+          <a href="#engines" class="nav-link">模型配置</a>
+          <a href="#vocab" class="nav-link">考试词库</a>
+          <a href="#sources" class="nav-link">公版书源</a>
           <a href="#download" class="nav-link">下载</a>
-          <a href="#sources" class="nav-link">书源</a>
           <a href="#faq" class="nav-link">说明</a>
-          <button id="themeToggle" class="theme-toggle" aria-label="切换浅色/深色主题" title="切换主题">◐</button>
+          <button id="themeToggle" class="theme-toggle" aria-label="切换浅色或深色主题" title="切换深色/浅色主题">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"></circle>
+              <path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"></path>
+            </svg>
+          </button>
         </nav>
       </div>
     </div>
   </header>
 
-  <!-- Hero Section -->
   <main>
+    <!-- Hero Section -->
     <section class="hero">
       <div class="container">
-        <div class="hero-badge">
-          <span class="hero-badge-dot"></span>
-          <span>Android 8.0+ · v0.7.6 · 安装包 38.8 MB</span>
-        </div>
-        <h1 class="hero-title">lumeread 本地英文阅读器</h1>
-        <p class="hero-subtitle">
-          支持 EPUB / TXT 格式导入，内置离线词典、发音朗读、划线标记与整句翻译，无广告。
-        </p>
+        <div class="hero-grid">
+          <div>
+            <div class="hero-eyebrow">
+              <span class="eyebrow-dot"></span>
+              <span>ANDROID 8.0+ · v0.7.6 (Build 18) · 38.8 MB</span>
+            </div>
+            <h1 class="hero-title">
+              <span class="hero-title-serif">lumeread</span>本地英文阅读器
+            </h1>
+            <p class="hero-desc">
+              支持导入 EPUB / TXT 原版电子书。轻点单词离线查词，长按整句直出译文，支持本机离线模型与云端 API 自由切换、自定义考试词库正文高亮。所有书籍、生词本与笔记仅存储在设备本地。
+            </p>
 
-        <div class="hero-cta">
-          <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-primary" download>
-            <svg viewBox="0 0 24 24"><path d="M12 16L7 11L8.4 9.55L11 12.15V4H13V12.15L15.6 9.55L17 11L12 16ZM6 20C5.45 20 4.979 19.804 4.587 19.412C4.195 19.02 3.999 18.549 4 18V15H6V18H18V15H20V18C20 18.55 19.804 19.021 19.412 19.413C19.02 19.805 18.549 20.001 18 20H6Z"/></svg>
-            <span>下载 APK 文件 (38.8 MB)</span>
-          </a>
-          <a href="https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-secondary" download>
-            <span>国内备用下载</span>
-          </a>
-        </div>
+            <div class="hero-cta">
+              <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-primary" download>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
+                </svg>
+                <span>Android 官方下载 (38.8 MB)</span>
+              </a>
+              <a href="https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-secondary" download>
+                <span>国内高速镜像</span>
+              </a>
+            </div>
 
-        <!-- Showcase Card -->
-        <div class="showcase-card">
-          <div class="showcase-icon-box">
-            <img src="icon.png" alt="lumeread app icon" class="showcase-icon">
+            <div class="hero-ios-line">
+              <span>iOS / iPadOS：</span>
+              <a href="/lumeread.mobileconfig">描述文件安装</a>
+              <span>·</span>
+              <a href="/app/">PWA 在线阅读</a>
+              <span>·</span>
+              <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-ios.zip" download>iOS 原生源码 (.zip)</a>
+            </div>
+
+            <div class="hero-specs">
+              <div>
+                <span class="hero-spec-val">EPUB / TXT</span>
+                <span class="hero-spec-label">本地文件导入</span>
+              </div>
+              <div>
+                <span class="hero-spec-val">离线维基词库</span>
+                <span class="hero-spec-label">断网查词 + AI 语境</span>
+              </div>
+              <div>
+                <span class="hero-spec-val">20,000 条</span>
+                <span class="hero-spec-label">单词库上限</span>
+              </div>
+              <div>
+                <span class="hero-spec-val">本机 / 云端</span>
+                <span class="hero-spec-label">模型自由切换</span>
+              </div>
+            </div>
           </div>
-          <div class="showcase-info">
-            <h3>应用概述</h3>
-            <p>基于 Android 原生 WebView 构建的本地阅读应用，书籍内容、查词记录与阅读设置均保存在设备本机。</p>
-            <div class="showcase-metrics">
-              <div class="metric-item">
-                <span class="metric-val">38.8 MB</span>
-                <span class="metric-label">安装包大小</span>
-              </div>
-              <div class="metric-item">
-                <span class="metric-val">本地存储</span>
-                <span class="metric-label">书籍与数据</span>
-              </div>
-              <div class="metric-item">
-                <span class="metric-val">无广告</span>
-                <span class="metric-label">无后台常驻</span>
-              </div>
-              <div class="metric-item">
-                <span class="metric-val">EPUB / TXT</span>
-                <span class="metric-label">支持格式</span>
-              </div>
+
+          <!-- Interactive Real Screenshot Stage -->
+          <div class="hero-stage">
+            <div class="phone-frame">
+              <button class="phone-screen-btn" id="heroPreviewBtn" type="button" data-index="0" aria-label="点击放大查看真实应用截图">
+                <img id="heroPreviewImg" src="assets/screenshots/screen1.jpg" alt="lumeread 真实截图：长按整句精准翻译">
+                <span class="phone-zoom-hint">点击放大</span>
+              </button>
+            </div>
+            <div class="hero-stage-tabs" role="tablist" aria-label="界面快捷预览">
+              <button class="stage-tab is-active" type="button" data-stage-index="0">整句翻译</button>
+              <button class="stage-tab" type="button" data-stage-index="1">查词划线</button>
+              <button class="stage-tab" type="button" data-stage-index="5">考试词库</button>
+              <button class="stage-tab" type="button" data-stage-index="6">公版书源</button>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Features Section -->
-    <section id="features" class="section">
+    <!-- Core Reading Features (Screens 1, 2, 3-5, 6) -->
+    <section id="showcase" class="section">
       <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">功能介绍</h2>
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">APPLICATION INTERFACE</span>
+            <h2 class="section-title">实机界面与核心功能</h2>
+          </div>
+          <p class="section-subtitle">以下全部为 Android 实机截图，点击任意手机画面可放大查看文字细节。</p>
         </div>
 
-        <div class="features-grid">
-          <div class="feature-card">
-            <div class="feature-icon-wrapper">🔊</div>
-            <h3 class="feature-title">发音与听读</h3>
-            <p class="feature-text">提供美式与英式发音。轻点单词即可发音，长按句子支持朗读与双语听读。支持网络音频兜底及系统 TTS。</p>
-          </div>
+        <div class="feature-stream">
+          <!-- 01 · Screen 1 -->
+          <article class="feature-row">
+            <div class="feature-media">
+              <div class="phone-frame">
+                <button class="phone-screen-btn" type="button" data-index="0" aria-label="放大查看图一：长按整句精准翻译">
+                  <img src="assets/screenshots/screen1.jpg" alt="图一：长按整句精准翻译与划线工具条" loading="lazy">
+                  <span class="phone-zoom-hint">查看大图</span>
+                </button>
+              </div>
+            </div>
+            <div class="feature-copy">
+              <span class="feature-index">01 · 整句翻译</span>
+              <h3 class="feature-heading">长按整句精准翻译，译文主次分明</h3>
+              <p class="feature-lead">
+                阅读原著时无需手动拖拽选区。长按任意单词即可自动选中所在完整句子并直接给出译文；浮窗上方采用低亮度、低对比度工具条，下方以大字号高对比度呈现中文译文，视线落点清晰。
+              </p>
 
-          <div class="feature-card">
-            <div class="feature-icon-wrapper">✎</div>
-            <h3 class="feature-title">查词与标记</h3>
-            <p class="feature-text">点击单词展示离线维基词典中文释义。支持加入生词本，提供下划线、底色高亮等标记样式与自定义颜色。</p>
-          </div>
+              <div class="book-excerpt">
+                <p class="book-excerpt-en">
+                  … <mark>approached by gravelled driveways which wound about through wide-spreading lawns and under the interlacing boughs of tall poplars.</mark>
+                </p>
+                <p class="book-excerpt-zh">
+                  房子被由铺满砾石的车道所包围，这些车道蜿蜒穿过宽广的草坪，并在高大的梧桐树的枝叶间穿梭。
+                </p>
+              </div>
 
-          <div class="feature-card">
-            <div class="feature-icon-wrapper">文</div>
-            <h3 class="feature-title">整句翻译</h3>
-            <p class="feature-text">长按句子查看译文。支持本地离线模型（HY-MT / Qwen）与云端 API 翻译，自动过滤思考标签只展示译文。</p>
-          </div>
+              <ul class="spec-list">
+                <li><span><strong>一键句级操作</strong>：浮窗顶部集成收藏句子、标记、朗读、写笔记与复制。</span></li>
+                <li><span><strong>三种划线样式</strong>：支持下划线、底色、波浪线及 5 款护眼配色，支持随时清除标记。</span></li>
+                <li><span><strong>纯净译文输出</strong>：自动过滤模型思考标签，仅展示可直接对照阅读的译文。</span></li>
+              </ul>
+            </div>
+          </article>
 
-          <div class="feature-card">
-            <div class="feature-icon-wrapper">🛡️</div>
-            <h3 class="feature-title">本地运行</h3>
-            <p class="feature-text">安装包约 38 MB。不内置广告、无追踪统计。书籍文件、排版设置、生词本与笔记均存储在设备本地。</p>
+          <!-- 02 · Screen 2 -->
+          <article class="feature-row is-reversed">
+            <div class="feature-media">
+              <div class="phone-frame">
+                <button class="phone-screen-btn" type="button" data-index="1" aria-label="放大查看图二：轻点查词与生词本划线">
+                  <img src="assets/screenshots/screen2.jpg" alt="图二：轻点单词离线查词、AI语境参考与划线调色盘" loading="lazy">
+                  <span class="phone-zoom-hint">查看大图</span>
+                </button>
+              </div>
+            </div>
+            <div class="feature-copy">
+              <span class="feature-index">02 · 查词与划线</span>
+              <h3 class="feature-heading">轻点查词、生词本收录与实时划线</h3>
+              <p class="feature-lead">
+                单击正文单词立即弹出查词卡片。内置离线英汉维基词典，无网络时正常查词；离线词库未收录或需要结合上下文释义时，支持由本机模型或云端模型补充语境参考。
+              </p>
+
+              <div class="palette-bar">
+                <span>5 款护眼标记色</span>
+                <span class="palette-dots" aria-hidden="true">
+                  <span class="palette-dot" style="background:#7a8e57;"></span>
+                  <span class="palette-dot" style="background:#d59b28;"></span>
+                  <span class="palette-dot" style="background:#cf647c;"></span>
+                  <span class="palette-dot" style="background:#4b82c8;"></span>
+                  <span class="palette-dot" style="background:#8a4ab3;"></span>
+                </span>
+              </div>
+
+              <ul class="spec-list">
+                <li><span><strong>离线词典 + 语境补全</strong>：内置中文维基离线词库，支持按当前句子语境给出精确词义。</span></li>
+                <li><span><strong>生词本与发音</strong>：卡片内置「＋ 生词本」、单词发音按钮，并可一键切换至「翻译整句」。</span></li>
+                <li><span><strong>正文即时标记</strong>：支持下划线、底色、文字色三种标注形式，所有标注保存在本机。</span></li>
+              </ul>
+            </div>
+          </article>
+
+          <!-- 03 · Screens 3, 4, 5 -->
+          <article id="engines" class="gallery-block">
+            <div class="gallery-head">
+              <div>
+                <span class="feature-index">03 · 翻译引擎与发音</span>
+                <h3 class="feature-heading">本地离线模型与云端 AI 自由切换</h3>
+                <p class="feature-lead" style="margin-bottom:0;">
+                  支持在设备端运行腾讯 HY-MT 1.8B / 7B、Qwen 等本机离线模型，保护隐私且无网络依赖；同时支持接入自定义云端 OpenAI 兼容接口（文本翻译与语音合成），配合美式/英式双声道与网络真人发声兜底。
+                </p>
+              </div>
+              <ul class="spec-list" style="border-top:none; padding-top:0;">
+                <li><span><strong>明确隔离联网权限</strong>：仅在手动选择云端模型时联网，离线失败不会自动切换云端产生费用。</span></li>
+                <li><span><strong>三档单词语境策略</strong>：可在「本机模型不联网」「明确选择的联网模型」「关闭语境 AI，只看离线词库」间切换。</span></li>
+                <li><span><strong>发音与译文风格</strong>：美音/英音双声道 + 网络真人发声兜底；支持配置翻译风格偏好与 API Key 本地隔离存储（不随备份导出）。</span></li>
+              </ul>
+            </div>
+
+            <div class="gallery-phones">
+              <div class="gallery-item">
+                <div class="phone-frame">
+                  <button class="phone-screen-btn" type="button" data-index="2" aria-label="放大查看图三：翻译风格与云端 AI 配置">
+                    <img src="assets/screenshots/screen3.jpg" alt="图三：翻译风格偏好与云端 AI、TTS 语音模型配置" loading="lazy">
+                    <span class="phone-zoom-hint">查看大图</span>
+                  </button>
+                </div>
+                <div class="gallery-caption">
+                  <div class="gallery-caption-title">翻译风格与云端 API 配置</div>
+                  <div class="gallery-caption-desc">自定义翻译措辞风格、Base URL、文本模型及 TTS 语音模型，API Key 仅留存本机。</div>
+                </div>
+              </div>
+
+              <div class="gallery-item">
+                <div class="phone-frame">
+                  <button class="phone-screen-btn" type="button" data-index="3" aria-label="放大查看图四：本机离线模型与云端服务切换">
+                    <img src="assets/screenshots/screen4.jpg" alt="图四：句子/段落翻译来源切换与 Qwen / HY-MT 本机离线模型" loading="lazy">
+                    <span class="phone-zoom-hint">查看大图</span>
+                  </button>
+                </div>
+                <div class="gallery-caption">
+                  <div class="gallery-caption-title">本机离线推理 / 云端自由切换</div>
+                  <div class="gallery-caption-desc">支持 HY-MT 1.8B/7B、Qwen 本机模型下载与自动配置，断网完成整句与段落翻译。</div>
+                </div>
+              </div>
+
+              <div class="gallery-item">
+                <div class="phone-frame">
+                  <button class="phone-screen-btn" type="button" data-index="4" aria-label="放大查看图五：词典设置与上下文单词解释模式">
+                    <img src="assets/screenshots/screen5.jpg" alt="图五：内置离线英汉维基词典与上下文单词解释来源选择" loading="lazy">
+                    <span class="phone-zoom-hint">查看大图</span>
+                  </button>
+                </div>
+                <div class="gallery-caption">
+                  <div class="gallery-caption-title">词典设置与单词语境控制</div>
+                  <div class="gallery-caption-desc">自由控制上下文释义来源，可设为纯离线词库模式或本机不联网语境补全。</div>
+                </div>
+              </div>
+            </div>
+          </article>
+
+          <!-- 04 · Screen 6 -->
+          <article id="vocab" class="feature-row">
+            <div class="feature-media">
+              <div class="phone-frame">
+                <button class="phone-screen-btn" type="button" data-index="5" aria-label="放大查看图六：考试词库导入与正文高亮">
+                  <img src="assets/screenshots/screen6.jpg" alt="图六：词单与词库导入管理、CET4 高亮词单及词形匹配设置" loading="lazy">
+                  <span class="phone-zoom-hint">查看大图</span>
+                </button>
+              </div>
+            </div>
+            <div class="feature-copy">
+              <span class="feature-index">04 · 考试词库高亮</span>
+              <h3 class="feature-heading">导入考研、四六级、托福雅思词库，正文自动高亮</h3>
+              <p class="feature-lead">
+                在「词单与词库」页面直接导入本地 CSV / TXT 词表，阅读英文原著时自动标出目标考试词汇。单文件最高支持 20,000 条词目，全部保存于设备本地。
+              </p>
+
+              <ul class="spec-list">
+                <li><span><strong>两类导入格式</strong>：含中文释义的 CSV 可导入为自定义查词库；TXT / CSV 每行一词可导入为正文高亮词单。</span></li>
+                <li><span><strong>多词单优先级管理</strong>：如 CET4、考研、GRE 等多套词单独立开关，按优先级控制高亮显示。</span></li>
+                <li><span><strong>基础词形匹配</strong>：规则式自动识别复数、过去式、进行式及常见不规则变形，可选是否区分大小写。</span></li>
+              </ul>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 05 · Highlighted Public Domain Ebook Sources (Screen 7) -->
+    <section id="sources" class="section sources-section">
+      <div class="container">
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">05 · PUBLIC DOMAIN LIBRARIES</span>
+            <h2 class="section-title">公版优质外语电子书源</h2>
+          </div>
+          <p class="section-subtitle">应用内直接提供合规公共领域电子书站入口，下载 EPUB / TXT 后即可导入离线阅读。</p>
+        </div>
+
+        <div class="sources-shell">
+          <div class="sources-layout">
+            <div class="sources-device-col">
+              <div class="phone-frame">
+                <button class="phone-screen-btn" type="button" data-index="6" aria-label="放大查看图七：应用内公版电子书源入口">
+                  <img src="assets/screenshots/screen7.jpg" alt="图七：应用书库内探索公版书籍与免费安全书源列表" loading="lazy">
+                  <span class="phone-zoom-hint">查看大图</span>
+                </button>
+              </div>
+              <div class="import-steps">
+                <div class="import-step"><span>01</span> 在右侧任意公版站点下载 EPUB / TXT</div>
+                <div class="import-step"><span>02</span> 打开 lumeread 书库，点击「＋ 导入」</div>
+                <div class="import-step"><span>03</span> 加入本地书架，即可断网查词与听读</div>
+              </div>
+            </div>
+
+            <div class="sources-list-col">
+              <div class="sources-notice">
+                lumeread 不预装受版权保护的书籍，仅整理以下国际合法的公共领域 / 开源电子书与有声书站点。点击卡片即可直接访问官网：
+              </div>
+
+              <a href="https://www.gutenberg.org" target="_blank" rel="noopener noreferrer" class="source-card">
+                <div>
+                  <div class="source-meta">
+                    <span class="source-name">Project Gutenberg</span>
+                    <span class="source-cn">古登堡计划</span>
+                    <span class="source-domain">gutenberg.org</span>
+                  </div>
+                  <p class="source-desc">历史最悠久的公共版权数字化图书馆，收录超 7 万本免费公版经典英文电子书，支持直接下载 EPUB / TXT。</p>
+                </div>
+                <span class="source-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </span>
+              </a>
+
+              <a href="https://standardebooks.org" target="_blank" rel="noopener noreferrer" class="source-card">
+                <div>
+                  <div class="source-meta">
+                    <span class="source-name">Standard Ebooks</span>
+                    <span class="source-cn">现代精排公版书</span>
+                    <span class="source-domain">standardebooks.org</span>
+                  </div>
+                  <p class="source-desc">高质量排版与现代出版标准的公共版权开源电子书项目，标点与章节结构精细校对，提供精制 EPUB 格式。</p>
+                </div>
+                <span class="source-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </span>
+              </a>
+
+              <a href="https://archive.org" target="_blank" rel="noopener noreferrer" class="source-card">
+                <div>
+                  <div class="source-meta">
+                    <span class="source-name">Internet Archive</span>
+                    <span class="source-cn">互联网档案馆</span>
+                    <span class="source-domain">archive.org</span>
+                  </div>
+                  <p class="source-desc">大型数字化图书与历史文献典藏平台，收录数百万本开放版权与公共领域外语书籍资料。</p>
+                </div>
+                <span class="source-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </span>
+              </a>
+
+              <a href="https://librivox.org" target="_blank" rel="noopener noreferrer" class="source-card">
+                <div>
+                  <div class="source-meta">
+                    <span class="source-name">LibriVox</span>
+                    <span class="source-cn">免费公版有声书</span>
+                    <span class="source-domain">librivox.org</span>
+                  </div>
+                  <p class="source-desc">志愿者录制的公共领域免费有声书与对应公版文本项目，适合配合原文进行听读训练。</p>
+                </div>
+                <span class="source-arrow" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8"></path></svg>
+                </span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- Download Section -->
+    <!-- Download & Verification -->
     <section id="download" class="section">
       <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">安装包下载</h2>
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">RELEASE &amp; VERIFICATION</span>
+            <h2 class="section-title">下载与哈希校验</h2>
+          </div>
+          <p class="section-subtitle">直接获取官方发布包与 SHA-256 校验值，支持 Android 安装包与 iOS 多方式使用。</p>
         </div>
 
-        <div class="download-card">
-          <div class="download-layout">
-            <div class="download-details">
-              <h3>lumeread-latest.apk</h3>
-              <p style="color: var(--text-muted); font-size: 14px;">Android 正式测试版</p>
-              
-              <div class="download-specs">
-                <div class="spec-item">
-                  <small>应用版本</small>
-                  <span>v0.7.6 (Build 18)</span>
+        <div class="download-panel">
+          <div class="download-grid">
+            <div>
+              <div class="download-head">
+                <h3>lumeread-latest.apk</h3>
+                <span class="download-tag">v0.7.6 · Build 18</span>
+              </div>
+
+              <div class="specs-grid">
+                <div class="spec-cell">
+                  <small>软件名称</small>
+                  <span>lumeread</span>
                 </div>
-                <div class="spec-item">
-                  <small>文件大小</small>
+                <div class="spec-cell">
+                  <small>安装包大小</small>
                   <span>38.8 MB</span>
                 </div>
-                <div class="spec-item">
+                <div class="spec-cell">
                   <small>系统要求</small>
                   <span>Android 8.0+</span>
                 </div>
-                <div class="spec-item">
+                <div class="spec-cell">
                   <small>应用包名</small>
                   <span>cn.lumareader.app</span>
                 </div>
               </div>
 
-              <div class="sha256-box">
-                <div style="overflow: hidden;">
-                  <div style="font-size: 11px; color: var(--text-sub); margin-bottom: 2px;">SHA-256 校验值：</div>
-                  <div class="sha256-text" id="shaText">c6359b239ab1b3ab2d97857b62edf6e39a124d936548a46f45b8318820327b17</div>
+              <div class="sha-bar">
+                <div>
+                  <div class="sha-label">SHA-256 校验值</div>
+                  <div class="sha-value" id="shaText">c6359b239ab1b3ab2d97857b62edf6e39a124d936548a46f45b8318820327b17</div>
                 </div>
-                <button class="btn-copy" id="copyShaBtn" onclick="copyHash()">复制哈希</button>
+                <button class="btn-copy" id="copyShaBtn" type="button">复制哈希</button>
               </div>
 
-              <div style="margin-top: 24px; display: flex; gap: 12px; flex-wrap: wrap;">
+              <div class="download-actions">
                 <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-primary" download>
-                  <svg viewBox="0 0 24 24"><path d="M12 16L7 11L8.4 9.55L11 12.15V4H13V12.15L15.6 9.55L17 11L12 16ZM6 20C5.45 20 4.979 19.804 4.587 19.412C4.195 19.02 3.999 18.549 4 18V15H6V18H18V15H20V18C20 18.55 19.804 19.021 19.412 19.413C19.02 19.805 18.549 20.001 18 20H6Z"/></svg>
-                  <span>下载 Android APK (38.8 MB)</span>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
+                  </svg>
+                  <span>Android 官方下载 (38.8 MB)</span>
                 </a>
                 <a href="https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-latest.apk" class="btn-secondary" download>
-                  <span>国内备用镜像</span>
+                  <span>国内高速镜像</span>
                 </a>
-                <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-ios.zip" class="btn-secondary" download>
-                  <span>iOS 原生工程源码 (.zip)</span>
-                </a>
+              </div>
+
+              <div class="ios-panel">
+                <div class="ios-panel-title">Apple iPhone / iPad 安装方式</div>
+                <div class="ios-actions">
+                  <a href="/lumeread.mobileconfig" class="btn-secondary btn-sm">iPhone 描述文件安装</a>
+                  <a href="/app/" class="btn-secondary btn-sm">PWA 在线阅读 (/app/)</a>
+                  <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.7.6/lumeread-ios.zip" class="btn-secondary btn-sm" download>iOS 原生工程源码 (.zip)</a>
+                </div>
               </div>
             </div>
 
-            <!-- QR Code -->
-            <div class="qr-box">
-              <img src="qr.svg" alt="手机扫码直接下载" class="qr-img">
-              <div class="qr-label">手机扫码直接下载</div>
+            <div class="qr-card">
+              <img src="qr.svg" alt="手机扫码下载 lumeread" class="qr-img">
+              <div class="qr-caption">手机扫码下载</div>
+              <div class="qr-sub">Android APK · v0.7.6</div>
             </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Public Domain Sources -->
-    <section id="sources" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">公版电子书源</h2>
-          <p class="section-desc">应用不预装书籍。可从以下公共领域电子书站点下载 EPUB 或 TXT 文件后导入：</p>
-        </div>
-
-        <div class="features-grid">
-          <div class="feature-card">
-            <h3 class="feature-title">Project Gutenberg (古登堡计划)</h3>
-            <p class="feature-text">收录 7 万余本公共领域经典英文电子书，提供免费 EPUB 与 TXT 下载。</p>
-            <div style="margin-top: 14px;"><a href="https://www.gutenberg.org" target="_blank" rel="noopener noreferrer" style="color: var(--accent-light); font-size: 13px; font-weight: 500;">打开网站 →</a></div>
-          </div>
-
-          <div class="feature-card">
-            <h3 class="feature-title">Standard Ebooks</h3>
-            <p class="feature-text">开源公版电子书排版项目，遵循现代排版规范，提供排版精整的 EPUB 文件。</p>
-            <div style="margin-top: 14px;"><a href="https://standardebooks.org" target="_blank" rel="noopener noreferrer" style="color: var(--accent-light); font-size: 13px; font-weight: 500;">打开网站 →</a></div>
-          </div>
-
-          <div class="feature-card">
-            <h3 class="feature-title">Internet Archive (互联网档案馆)</h3>
-            <p class="feature-text">数字化图书档案平台，收录大量开放版权的历史文献与图书资料。</p>
-            <div style="margin-top: 14px;"><a href="https://archive.org" target="_blank" rel="noopener noreferrer" style="color: var(--accent-light); font-size: 13px; font-weight: 500;">打开网站 →</a></div>
-          </div>
-
-          <div class="feature-card">
-            <h3 class="feature-title">LibriVox 有声书库</h3>
-            <p class="feature-text">志愿者录制的公共领域免费有声书项目，提供对应的公版音频与文本。</p>
-            <div style="margin-top: 14px;"><a href="https://librivox.org" target="_blank" rel="noopener noreferrer" style="color: var(--accent-light); font-size: 13px; font-weight: 500;">打开网站 →</a></div>
           </div>
         </div>
       </div>
@@ -221,29 +457,56 @@
     <!-- FAQ -->
     <section id="faq" class="section">
       <div class="container">
-        <div class="section-head">
-          <h2 class="section-title">使用说明</h2>
+        <div class="section-header">
+          <div>
+            <span class="section-kicker">DOCUMENTATION</span>
+            <h2 class="section-title">使用说明</h2>
+          </div>
         </div>
 
-        <div class="guide-list">
-          <details class="guide-item" open>
-            <summary>安装时提示“未知来源应用”</summary>
-            <p>该安装包通过本站直接分发，未上架手机厂商应用商店。安装时根据系统提示选择“允许来自此来源的应用”或“继续安装”即可。</p>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary>iPhone / iPad 用户如何安装使用？</summary>
+            <div class="faq-body">
+              <strong>方式一（描述文件）</strong>：点击「iPhone 描述文件安装」并允许下载，随后前往系统「设置」→ 顶部「已下载描述文件」→「安装」，桌面即出现全屏独立图标。<br>
+              <strong>方式二（Safari PWA）</strong>：访问 <code>/app/</code> 在线阅读页，点击 Safari 分享按钮并选择「添加到主屏幕」。<br>
+              <strong>方式三（原生源码自签）</strong>：下载 <code>lumeread-ios.zip</code>，使用 Xcode 或自签工具编译安装。
+            </div>
           </details>
 
-          <details class="guide-item">
-            <summary>版本升级与数据保留</summary>
-            <p>各版本安装包使用相同的签名密钥。下载新版 APK 后可直接点击覆盖安装，已导入的书籍、阅读进度、生词本与笔记均自动保留。</p>
+          <details class="faq-item" open>
+            <summary>安装 Android APK 时提示“未知来源应用”</summary>
+            <div class="faq-body">
+              安装包由本站直接分发，未上架第三方应用商店。安装时按系统提示勾选“允许来自此来源的应用”或点击“继续安装”即可；下载后可核对上方 SHA-256 值确认文件完整。
+            </div>
           </details>
 
-          <details class="guide-item">
-            <summary>支持的电子书格式与导入方式</summary>
-            <p>支持标准 EPUB（.epub）和文本文件（.txt）。在手机下载文件后，在应用内书架页面点击“＋ 导入”即可加载。</p>
+          <details class="faq-item">
+            <summary>覆盖升级新版会丢失书籍或生词本吗？</summary>
+            <div class="faq-body">
+              不会。各版本安装包采用同一签名密钥，直接覆盖安装即可，已导入的电子书、阅读进度、高亮标记、自定义词库与笔记均保留在本地。
+            </div>
           </details>
 
-          <details class="guide-item">
-            <summary>声音与发音播放</summary>
-            <p>如无声音，请先检查手机侧边音量键，确认“媒体音量”未处于静音状态。应用支持网络发音兜底与系统 TTS 发音。</p>
+          <details class="faq-item">
+            <summary>电子书与自定义词库支持什么格式？</summary>
+            <div class="faq-body">
+              电子书支持标准 <strong>EPUB (.epub)</strong> 与 <strong>TXT (.txt)</strong>；查词库支持含中文释义的 <strong>CSV</strong>，高亮词单支持每行一词的 <strong>TXT / CSV</strong>，单文件最高支持 20,000 条。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>本地离线模型与云端 API 如何选择？</summary>
+            <div class="faq-body">
+              在「设置」中可下载配置腾讯 HY-MT 1.8B/7B 或 Qwen 本机离线模型，全程不联网运行；如需更高精度或低内存设备使用，可手动配置 OpenAI 兼容的云端接口（如 DeepSeek），应用不会在离线失败时自动切往云端。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>朗读或查词无声音如何排查？</summary>
+            <div class="faq-body">
+              请先确认手机侧边「媒体音量」未静音。应用支持美式/英式双声道发音、网络真人发声兜底与系统 TTS，并可在云端配置中指定语音合成模型（默认 <code>tts-1</code>）。
+            </div>
           </details>
         </div>
       </div>
@@ -253,42 +516,125 @@
   <!-- Footer -->
   <footer class="footer">
     <div class="container">
-      <div class="footer-brand">lumeread</div>
-      <p>Android 本地英文阅读器</p>
-      <p style="margin-top: 8px; font-size: 12px; opacity: 0.6;">© 2026 lumeread</p>
+      <div class="footer-inner">
+        <div class="footer-brand">
+          <img src="icon.png" alt="" class="brand-icon" style="width:22px;height:22px;">
+          <span>lumeread</span>
+        </div>
+        <div class="footer-meta">cn.lumareader.app · v0.7.6 (Build 18) · © 2026 lumeread</div>
+      </div>
     </div>
   </footer>
 
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="截图放大预览">
+    <button class="lightbox-close" id="lightboxClose" type="button" aria-label="关闭预览">×</button>
+    <div class="lightbox-stage">
+      <button class="lightbox-nav" id="lightboxPrev" type="button" aria-label="上一张">‹</button>
+      <img class="lightbox-img" id="lightboxImg" src="" alt="">
+      <button class="lightbox-nav" id="lightboxNext" type="button" aria-label="下一张">›</button>
+    </div>
+    <div class="lightbox-caption" id="lightboxCaption"></div>
+  </div>
+
   <script>
+    const SCREENSHOTS = [
+      { src: 'assets/screenshots/screen1.jpg', caption: '图一 · 长按整句精准翻译与低干扰标记工具条' },
+      { src: 'assets/screenshots/screen2.jpg', caption: '图二 · 轻点单词离线查词、AI 语境参考与 5 色划线' },
+      { src: 'assets/screenshots/screen3.jpg', caption: '图三 · 翻译风格偏好与云端 AI / TTS 语音接口配置' },
+      { src: 'assets/screenshots/screen4.jpg', caption: '图四 · 本机离线模型推理与云端翻译来源切换' },
+      { src: 'assets/screenshots/screen5.jpg', caption: '图五 · 内置离线维基词典与上下文单词解释策略' },
+      { src: 'assets/screenshots/screen6.jpg', caption: '图六 · 考试词库导入（CSV / TXT 最高 20,000 条）与正文高亮' },
+      { src: 'assets/screenshots/screen7.jpg', caption: '图七 · 应用内置合法公版外语电子书源入口' }
+    ];
+
     // Theme toggle
-    const toggleBtn = document.getElementById('themeToggle');
     const root = document.documentElement;
+    const themeToggle = document.getElementById('themeToggle');
     const savedTheme = localStorage.getItem('lumeread-theme') || 'dark';
     root.setAttribute('data-theme', savedTheme);
 
-    toggleBtn.addEventListener('click', () => {
-      const current = root.getAttribute('data-theme');
-      const next = current === 'dark' ? 'light' : 'dark';
+    themeToggle.addEventListener('click', () => {
+      const next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
       root.setAttribute('data-theme', next);
       localStorage.setItem('lumeread-theme', next);
     });
 
-    // Copy SHA256 Hash
-    function copyHash() {
-      const text = document.getElementById('shaText').textContent.trim();
-      const btn = document.getElementById('copyShaBtn');
-      navigator.clipboard.writeText(text).then(() => {
-        const original = btn.textContent;
-        btn.textContent = '已复制';
-        btn.style.background = 'var(--accent)';
-        btn.style.color = '#121512';
-        setTimeout(() => {
-          btn.textContent = original;
-          btn.style.background = '';
-          btn.style.color = '';
-        }, 2000);
+    // Hero stage quick preview switcher
+    const heroPreviewImg = document.getElementById('heroPreviewImg');
+    const heroPreviewBtn = document.getElementById('heroPreviewBtn');
+    const stageTabs = document.querySelectorAll('.stage-tab');
+
+    stageTabs.forEach((tab) => {
+      tab.addEventListener('click', () => {
+        const idx = Number(tab.dataset.stageIndex);
+        const item = SCREENSHOTS[idx];
+        if (!item) return;
+        stageTabs.forEach((t) => t.classList.remove('is-active'));
+        tab.classList.add('is-active');
+        heroPreviewImg.src = item.src;
+        heroPreviewImg.alt = item.caption;
+        heroPreviewBtn.dataset.index = String(idx);
       });
+    });
+
+    // Lightbox viewer
+    const lightbox = document.getElementById('lightbox');
+    const lightboxImg = document.getElementById('lightboxImg');
+    const lightboxCaption = document.getElementById('lightboxCaption');
+    let activeIndex = 0;
+
+    function openLightbox(idx) {
+      activeIndex = (idx + SCREENSHOTS.length) % SCREENSHOTS.length;
+      const item = SCREENSHOTS[activeIndex];
+      lightboxImg.src = item.src;
+      lightboxImg.alt = item.caption;
+      lightboxCaption.textContent = `${activeIndex + 1} / ${SCREENSHOTS.length} · ${item.caption}`;
+      lightbox.classList.add('is-open');
+      document.body.style.overflow = 'hidden';
     }
+
+    function closeLightbox() {
+      lightbox.classList.remove('is-open');
+      document.body.style.overflow = '';
+    }
+
+    document.querySelectorAll('.phone-screen-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openLightbox(Number(btn.dataset.index || 0)));
+    });
+
+    document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+    document.getElementById('lightboxPrev').addEventListener('click', () => openLightbox(activeIndex - 1));
+    document.getElementById('lightboxNext').addEventListener('click', () => openLightbox(activeIndex + 1));
+    lightbox.addEventListener('click', (e) => {
+      if (e.target === lightbox) closeLightbox();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (!lightbox.classList.contains('is-open')) return;
+      if (e.key === 'Escape') closeLightbox();
+      if (e.key === 'ArrowLeft') openLightbox(activeIndex - 1);
+      if (e.key === 'ArrowRight') openLightbox(activeIndex + 1);
+    });
+
+    // Copy SHA-256 hash
+    const copyShaBtn = document.getElementById('copyShaBtn');
+    copyShaBtn.addEventListener('click', () => {
+      const text = document.getElementById('shaText').textContent.trim();
+      navigator.clipboard.writeText(text).then(() => {
+        const prev = copyShaBtn.textContent;
+        copyShaBtn.textContent = '已复制';
+        copyShaBtn.style.background = 'var(--accent)';
+        copyShaBtn.style.color = '#121512';
+        copyShaBtn.style.borderColor = 'var(--accent)';
+        setTimeout(() => {
+          copyShaBtn.textContent = prev;
+          copyShaBtn.style.background = '';
+          copyShaBtn.style.color = '';
+          copyShaBtn.style.borderColor = '';
+        }, 1800);
+      });
+    });
   </script>
 </body>
 </html>
