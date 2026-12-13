@@ -1198,6 +1198,25 @@ body.dark #overlay.anchored #sheet {
 .word-popup-translation p {
   margin: 0;
 }
+.word-popup-trans-content {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.word-popup-retry {
+  padding: 2px 7px;
+  font-size: 10px;
+  color: var(--muted);
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  opacity: 0.8;
+}
+.word-popup-retry:hover {
+  opacity: 1;
+  color: var(--text);
+}
 .word-popup-actions {
   display: flex;
   flex-wrap: wrap;

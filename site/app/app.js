@@ -1180,11 +1180,17 @@
       String(S.settings.translationCustomStyle || "").slice(0, 400)
     );
   }
-  function translation(text, cb) {
+  function translation(text, cb, bypassCache) {
     const key = translationCacheKey(text);
-    if (Object.prototype.hasOwnProperty.call(S.translationCache, key)) {
+    if (
+      !bypassCache &&
+      Object.prototype.hasOwnProperty.call(S.translationCache, key)
+    ) {
       cb(String(S.translationCache[key]), null);
       return;
+    }
+    if (bypassCache) {
+      delete S.translationCache[key];
     }
     ask("translate", text, context(text), (value, error) => {
       if (!error && value) {
@@ -1556,19 +1562,36 @@
     const translateSentenceBtn = button(
       "翻译整句",
       () => {
-        sentenceTranslation.replaceChildren(
-          el("small", "muted", "正在翻译整句…"),
-        );
-        const gen = sheetGeneration;
-        translation(text, (value, error) => {
-          if (gen === sheetGeneration)
-            sentenceTranslation.replaceChildren(
-              el("p", "", error || value || "未返回译文"),
-            );
-        });
+        requestSentenceTranslation(false);
       },
       "pill",
     );
+
+    function requestSentenceTranslation(bypassCache) {
+      sentenceTranslation.replaceChildren(
+        el("small", "muted", bypassCache ? "正在重新翻译…" : "正在翻译整句…"),
+      );
+      const gen = sheetGeneration;
+      translation(
+        text,
+        (value, error) => {
+          if (gen === sheetGeneration) {
+            const row = el("div", "word-popup-trans-content");
+            row.append(el("p", "", error || value || "未返回译文"));
+            if (!error && value) {
+              const retryBtn = button(
+                "↻ 重译",
+                () => requestSentenceTranslation(true),
+                "pill word-popup-retry",
+              );
+              row.append(retryBtn);
+            }
+            sentenceTranslation.replaceChildren(row);
+          }
+        },
+        bypassCache,
+      );
+    }
 
     const vocabBtn = button("＋ 生词本", () => toggleVocab(), "pill");
     const markBtn = button(
@@ -2192,7 +2215,14 @@
     // 5. 复制
     const copyBtn = button("复制", () => native("clipboard", text), "pill");
 
-    add(toolbar, favBtn, markBtn, speakBtn, noteBtn, copyBtn);
+    // 6. 重新生成翻译 (本地/联网模型绕过缓存重译)
+    const regenBtn = button(
+      "↻ 重译",
+      () => requestFullTranslation(true),
+      "pill",
+    );
+
+    add(toolbar, favBtn, markBtn, speakBtn, noteBtn, copyBtn, regenBtn);
 
     const sentenceMarkConfig = el("div", "sentence-mark-config");
     sentenceMarkConfig.hidden = true;
@@ -2279,21 +2309,32 @@
     add(container, head, toolbar, sentenceMarkConfig, status, result);
     n.replaceChildren(container);
 
-    const gen = sheetGeneration;
-    translation(text, (value, error) => {
-      if (gen === sheetGeneration) {
-        status.remove();
-        result.replaceChildren(el("p", "", error || value || "未返回译文"));
-        if (!error && value) {
-          selected.translation = value;
-          const saved = favoriteRecord(selected);
-          if (saved) {
-            saved.translation = value;
-            save();
+    function requestFullTranslation(bypassCache) {
+      status.textContent = bypassCache ? "正在重新生成译文…" : "正在请求译文…";
+      if (!status.isConnected) container.insertBefore(status, result);
+      result.replaceChildren();
+      const gen = sheetGeneration;
+      translation(
+        text,
+        (value, error) => {
+          if (gen === sheetGeneration) {
+            status.remove();
+            result.replaceChildren(el("p", "", error || value || "未返回译文"));
+            if (!error && value) {
+              selected.translation = value;
+              const saved = favoriteRecord(selected);
+              if (saved) {
+                saved.translation = value;
+                save();
+              }
+            }
           }
-        }
-      }
-    });
+        },
+        bypassCache,
+      );
+    }
+
+    requestFullTranslation(false);
   }
   function note(text) {
     const loc = position(),
@@ -3273,8 +3314,68 @@
         "仅在明确选择联网翻译或释义时使用，不会自动切换。",
       ),
     );
-    const url = input(S.settings.ai.baseURL),
-      model = input(S.settings.ai.model),
+    const PRESET_PROVIDERS = [
+      {
+        id: "deepseek",
+        name: "DeepSeek (深度求索)",
+        baseURL: "https://api.deepseek.com/v1",
+        model: "deepseek-chat",
+        ttsModel: "tts-1",
+      },
+      {
+        id: "mimo",
+        name: "小米 MiMo",
+        baseURL: "https://api.xiaomimimo.com/v1",
+        model: "mimo-v2.6-flash",
+        ttsModel: "tts-1",
+      },
+      {
+        id: "glm",
+        name: "智谱 GLM",
+        baseURL: "https://open.bigmodel.cn/api/paas/v4",
+        model: "glm-4-flash",
+        ttsModel: "tts-1",
+      },
+      {
+        id: "openai",
+        name: "OpenAI",
+        baseURL: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        ttsModel: "tts-1",
+      },
+      {
+        id: "siliconflow",
+        name: "硅基流动 (SiliconFlow)",
+        baseURL: "https://api.siliconflow.cn/v1",
+        model: "deepseek-ai/DeepSeek-V3",
+        ttsModel: "fishaudio/fish-speech-1.5",
+      },
+      {
+        id: "kimi",
+        name: "月之暗面 Kimi (Moonshot)",
+        baseURL: "https://api.moonshot.cn/v1",
+        model: "moonshot-v1-8k",
+        ttsModel: "tts-1",
+      },
+      {
+        id: "custom",
+        name: "⚙️ 自定义 (Custom)",
+        baseURL: "",
+        model: "",
+        ttsModel: "tts-1",
+      },
+    ];
+
+    let currentProviderId = S.settings.ai.provider || "";
+    if (!currentProviderId) {
+      const match = PRESET_PROVIDERS.find(
+        (p) => p.id !== "custom" && p.baseURL === S.settings.ai.baseURL,
+      );
+      currentProviderId = match ? match.id : "custom";
+    }
+
+    const url = input(S.settings.ai.baseURL || "https://api.deepseek.com/v1"),
+      model = input(S.settings.ai.model || "deepseek-chat"),
       key = input(S.settings.ai.key, "password"),
       ttsModel = input(S.settings.ai.ttsModel || "tts-1");
     url.placeholder = "https://api.deepseek.com/v1";
@@ -3283,14 +3384,41 @@
     ttsModel.placeholder = "tts-1";
     url.autocomplete = "url";
     key.autocomplete = "off";
+
+    const providerSelect = select(
+      PRESET_PROVIDERS.map((p) => [p.id, p.name]),
+      currentProviderId,
+      (val) => {
+        const p = PRESET_PROVIDERS.find((x) => x.id === val);
+        if (p && p.id !== "custom") {
+          url.value = p.baseURL;
+          if (
+            !model.value ||
+            PRESET_PROVIDERS.some((x) => x.model === model.value)
+          ) {
+            model.value = p.model;
+          }
+          if (p.ttsModel) ttsModel.value = p.ttsModel;
+        }
+      },
+    );
+
+    url.oninput = () => {
+      const match = PRESET_PROVIDERS.find(
+        (p) => p.id !== "custom" && p.baseURL === url.value.trim(),
+      );
+      providerSelect.value = match ? match.id : "custom";
+    };
+
     detailsBlock(
       ai,
       "填写云端 AI 配置",
       el(
         "p",
         "muted",
-        "联网请求可能产生费用；离线失败不会自动切换云端。支持文本对话与语音合成服务。",
+        "选择服务商预设可自动填充 Base URL 与默认模型；也可选择自定义填写任意兼容接口。",
       ),
+      label("服务商预设", providerSelect),
       label("Base URL（HTTPS）", url),
       label("文本模型名称", model),
       label("语音模型名称（默认 tts-1）", ttsModel),
@@ -3303,6 +3431,7 @@
             return;
           }
           S.settings.ai = {
+            provider: providerSelect.value,
             baseURL: url.value.trim().replace(/\/$/, ""),
             model: model.value.trim(),
             key: key.value.trim(),
@@ -3498,7 +3627,7 @@
       ),
     );
     parent.append(privacy);
-    const about = el("p", "muted", "拾页 · Luma Reader 0.7.5");
+    const about = el("p", "muted", "lumeread 0.7.8");
     about.style.textAlign = "center";
     about.style.margin = "28px 0 10px";
     about.style.fontSize = "12px";
