@@ -51,8 +51,10 @@
       sleepMinutes: 0,
       pauseMs: 0,
       ai: {
+        provider: "deepseek",
         baseURL: "https://api.deepseek.com/v1",
         model: "deepseek-chat",
+        ttsModel: "tts-1",
         key: "",
       },
     },
@@ -190,7 +192,7 @@
         400,
       );
     if (record(input.ai)) {
-      for (const k of ["baseURL", "model", "key", "ttsModel"])
+      for (const k of ["baseURL", "model", "key", "ttsModel", "provider"])
         if (typeof input.ai[k] === "string") s.settings.ai[k] = input.ai[k];
       if (s.settings.ai.baseURL && !/^https:\/\//i.test(s.settings.ai.baseURL))
         s.settings.ai.baseURL = defaults.settings.ai.baseURL;

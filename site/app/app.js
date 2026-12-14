@@ -3627,7 +3627,7 @@
       ),
     );
     parent.append(privacy);
-    const about = el("p", "muted", "lumeread 0.7.9");
+    const about = el("p", "muted", "lumeread 0.8.0");
     about.style.textAlign = "center";
     about.style.margin = "28px 0 10px";
     about.style.fontSize = "12px";
