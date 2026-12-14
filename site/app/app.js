@@ -2470,6 +2470,29 @@
       );
       nextBtn.title = "下一句";
 
+      const accentBtn = button(
+        S.settings.enAccent === "uk" ? "英音" : "美音",
+        () => {
+          S.settings.enAccent = S.settings.enAccent === "uk" ? "us" : "uk";
+          save();
+          accentBtn.textContent =
+            S.settings.enAccent === "uk" ? "英音" : "美音";
+          if (A && typeof A.setReadingAccent === "function") {
+            A.setReadingAccent(S.settings.enAccent);
+          }
+          toast(
+            "已切换朗读口音：" +
+              (S.settings.enAccent === "uk" ? "英音 (UK)" : "美音 (US)"),
+          );
+          if (isAudioReadingPlaying) {
+            seekReadingToSentence(currentSentence);
+          }
+        },
+        "bar-btn bar-accent",
+      );
+      accentBtn.id = "audioReadingAccentBtn";
+      accentBtn.title = "点击切换美音/英音口音";
+
       const speedBtn = button(
         (Number(S.settings.ttsRate) || 1.0) + "x",
         () => {
@@ -2499,7 +2522,13 @@
       closeBtn.title = "退出听书";
 
       const center = el("div", "reading-bar-center", prevBtn, playBtn, nextBtn);
-      const right = el("div", "reading-bar-right", speedBtn, closeBtn);
+      const right = el(
+        "div",
+        "reading-bar-right",
+        accentBtn,
+        speedBtn,
+        closeBtn,
+      );
       add(bar, idxSpan, center, right);
       document.body.append(bar);
     }
@@ -2535,6 +2564,10 @@
     const speedBtn = $("audioReadingSpeedBtn");
     if (speedBtn) {
       speedBtn.textContent = (Number(S.settings.ttsRate) || 1.0) + "x";
+    }
+    const accentBtn = $("audioReadingAccentBtn");
+    if (accentBtn) {
+      accentBtn.textContent = S.settings.enAccent === "uk" ? "英音" : "美音";
     }
   }
 
@@ -2605,7 +2638,12 @@
       isAudioReadingPlaying = true;
       showAudioReadingBar(currentSentence, sentences.length);
       setReadingSentenceHighlight(currentSentence);
-      A.startBookReading(JSON.stringify(sentences), currentSentence, speed);
+      A.startBookReading(
+        JSON.stringify(sentences),
+        currentSentence,
+        speed,
+        S.settings.enAccent || "us",
+      );
       return;
     }
     speech = {
@@ -3824,7 +3862,7 @@
       ),
     );
     parent.append(privacy);
-    const about = el("p", "muted", "lumeread 0.8.1");
+    const about = el("p", "muted", "lumeread 0.8.2");
     about.style.textAlign = "center";
     about.style.margin = "28px 0 10px";
     about.style.fontSize = "12px";

@@ -1380,6 +1380,12 @@ body.dark #overlay.anchored #sheet {
   font-weight: bold;
   border-color: var(--accent);
 }
+.audio-reading-bar .bar-btn.bar-accent {
+  font-size: 11px;
+  padding: 5px 8px;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
 .audio-reading-bar .bar-btn.bar-speed {
   font-size: 11px;
   padding: 5px 8px;
