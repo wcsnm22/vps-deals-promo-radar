@@ -55,14 +55,17 @@
             </p>
 
             <div class="hero-cta">
-              <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-primary" download>
+              <button class="btn-primary" id="heroFastDlBtn" onclick="startFastDownload(this)" type="button">
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
                 </svg>
-                <span>Android 官方下载 (38.8 MB)</span>
-              </a>
+                <span>⚡ 极速直连下载 (CDN 秒级 38.8 MB)</span>
+              </button>
               <a href="https://gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
-                <span>国内高速镜像 (推荐)</span>
+                <span>国内备用镜像</span>
+              </a>
+              <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
+                <span>GitHub 官方直链</span>
               </a>
             </div>
 
@@ -423,14 +426,17 @@
               </div>
 
               <div class="download-actions">
-                <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-primary" download>
+                <button class="btn-primary" id="cardFastDlBtn" onclick="startFastDownload(this)" type="button">
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
                   </svg>
-                  <span>Android 官方下载 (38.8 MB)</span>
+                  <span>⚡ 极速直连下载 (CDN 秒级 38.8 MB)</span>
+                </button>
+                <a href="https://gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
+                  <span>国内备用镜像</span>
                 </a>
-                <a href="https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
-                  <span>国内高速镜像</span>
+                <a href="https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
+                  <span>GitHub 官方直链</span>
                 </a>
               </div>
 
@@ -635,6 +641,61 @@
         }, 1800);
       });
     });
+    // High-speed parallel CDN download (Blob recombination)
+    async function startFastDownload(btn) {
+      if (btn.dataset.loading === '1') return;
+      btn.dataset.loading = '1';
+      const origHtml = btn.innerHTML;
+      btn.innerHTML = '<span>⚡ 正在连接高速 CDN (0%)...</span>';
+      try {
+        let loaded1 = 0, loaded2 = 0;
+        const totalBytes = 39455523;
+
+        function updateProgress() {
+          const pct = Math.min(99, Math.round(((loaded1 + loaded2) / totalBytes) * 100));
+          btn.innerHTML = `<span>⚡ 正在高速拉取 (${pct}%)...</span>`;
+        }
+
+        async function fetchPart(url, onProgress) {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const reader = res.body.getReader();
+          const chunks = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            chunks.push(value);
+            onProgress(value.length);
+          }
+          return new Blob(chunks);
+        }
+
+        const [b1, b2] = await Promise.all([
+          fetchPart('/dl/app.p1', (n) => { loaded1 += n; updateProgress(); }),
+          fetchPart('/dl/app.p2', (n) => { loaded2 += n; updateProgress(); })
+        ]);
+
+        btn.innerHTML = '<span>⚡ 正在组装安装包...</span>';
+        const apkBlob = new Blob([b1, b2], { type: 'application/vnd.android.package-archive' });
+        const blobUrl = URL.createObjectURL(apkBlob);
+        const link = document.createElement('a');
+        link.href = blobUrl;
+        link.download = 'lumeread-latest.apk';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(blobUrl);
+          btn.innerHTML = origHtml;
+          btn.dataset.loading = '0';
+        }, 1800);
+      } catch (err) {
+        console.warn('CDN fast download error, fallback to mirror:', err);
+        window.location.href = 'https://gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk';
+        btn.innerHTML = origHtml;
+        btn.dataset.loading = '0';
+      }
+    }
   </script>
 </body>
 </html>
