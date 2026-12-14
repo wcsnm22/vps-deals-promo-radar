@@ -285,7 +285,11 @@
       phase: "en",
       generation: speech.generation + 1,
     };
-    if (A && notifyNative !== false) native("stopSpeech");
+    if (A && notifyNative !== false) {
+      if (typeof A.stopBookReading === "function") A.stopBookReading();
+      native("stopSpeech");
+    }
+    hideAudioReadingBar();
     updatePlayer();
   }
   function pause() {
@@ -893,6 +897,10 @@
     n.addEventListener("click", (e) => {
       if (longFired) {
         longFired = false;
+        return;
+      }
+      if (isAudioReadingActive) {
+        seekReadingToSentence(index);
         return;
       }
       const w = e.target.closest("[data-word]");
@@ -1550,10 +1558,24 @@
       spot = position();
     selected = { type: "word", text: word, context: text, position: spot };
     const head = el("div", "word-popup-heading");
-    head.append(
-      el("strong", "", word),
-      button("◖))", () => speakManual(word, "en-US"), "pill word-popup-speak"),
+    const accentBtn = button(
+      S.settings.enAccent === "uk" ? "英 ◖))" : "美 ◖))",
+      () => {
+        speakManual(word, S.settings.enAccent === "uk" ? "en-GB" : "en-US");
+      },
+      "pill word-popup-speak",
     );
+    accentBtn.title = "点击发音，长按切换美音/英音";
+    accentBtn.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      S.settings.enAccent = S.settings.enAccent === "uk" ? "us" : "uk";
+      save();
+      accentBtn.textContent =
+        S.settings.enAccent === "uk" ? "英 ◖))" : "美 ◖))";
+      toast("已切换发音：" + (S.settings.enAccent === "uk" ? "英音" : "美音"));
+      speakManual(word, S.settings.enAccent === "uk" ? "en-GB" : "en-US");
+    });
+    head.append(el("strong", "", word), accentBtn);
     const meaningActions = el("div", "word-popup-inline-actions");
     const sentenceTranslation = el("div", "word-popup-translation");
     const wordMarkConfig = el("div", "word-mark-config");
@@ -2373,6 +2395,13 @@
     area.focus();
   }
   function speakManual(text, lang) {
+    const isWord = text && !text.includes(" ") && text.length <= 48;
+    const accent =
+      S.settings.enAccent || (lang && lang.includes("GB") ? "uk" : "us");
+    if (isWord && A && typeof A.playWordAudio === "function") {
+      A.playWordAudio(text, accent);
+      return;
+    }
     stopSpeech();
     if (!A) return toast("系统朗读需要 Android 环境");
     speech = {
@@ -2390,11 +2419,170 @@
         : Number(S.settings.ttsRate) || 0.9,
     );
   }
+  let isAudioReadingActive = false;
+  let isAudioReadingPlaying = false;
+
+  function ensureAudioReadingBar() {
+    let bar = $("audioReadingBar");
+    if (!bar) {
+      bar = el("div", "audio-reading-bar");
+      bar.id = "audioReadingBar";
+      bar.classList.add("hidden");
+      const idxSpan = el("span", "reading-bar-index", "第 1 / 1 句");
+      const prevBtn = button(
+        "⏮",
+        () => {
+          if (A && typeof A.previousBookReading === "function")
+            A.previousBookReading();
+          else if (currentSentence > 0)
+            seekReadingToSentence(currentSentence - 1);
+        },
+        "bar-btn bar-prev",
+      );
+      prevBtn.title = "上一句";
+
+      const playBtn = button(
+        "⏸",
+        () => {
+          if (isAudioReadingPlaying) {
+            if (A && typeof A.pauseBookReading === "function")
+              A.pauseBookReading();
+            else stopSpeech();
+          } else {
+            if (A && typeof A.resumeBookReading === "function")
+              A.resumeBookReading();
+            else startListen();
+          }
+        },
+        "bar-btn bar-play",
+      );
+      playBtn.id = "audioReadingPlayBtn";
+      playBtn.title = "播放/暂停";
+
+      const nextBtn = button(
+        "⏭",
+        () => {
+          if (A && typeof A.nextBookReading === "function") A.nextBookReading();
+          else if (currentSentence + 1 < allSentences().length)
+            seekReadingToSentence(currentSentence + 1);
+        },
+        "bar-btn bar-next",
+      );
+      nextBtn.title = "下一句";
+
+      const speedBtn = button(
+        (Number(S.settings.ttsRate) || 1.0) + "x",
+        () => {
+          const rates = [0.75, 1.0, 1.25, 1.5];
+          let curr = Number(S.settings.ttsRate) || 1.0;
+          let nextIdx = (rates.indexOf(curr) + 1) % rates.length;
+          let nextRate = rates[nextIdx];
+          S.settings.ttsRate = nextRate;
+          save();
+          speedBtn.textContent = nextRate + "x";
+          if (A && typeof A.setReadingSpeed === "function")
+            A.setReadingSpeed(nextRate);
+          toast("语速：" + nextRate + "x");
+        },
+        "bar-btn bar-speed",
+      );
+      speedBtn.id = "audioReadingSpeedBtn";
+      speedBtn.title = "调节语速";
+
+      const closeBtn = button(
+        "✕",
+        () => {
+          stopSpeech();
+        },
+        "bar-btn bar-close",
+      );
+      closeBtn.title = "退出听书";
+
+      const center = el("div", "reading-bar-center", prevBtn, playBtn, nextBtn);
+      const right = el("div", "reading-bar-right", speedBtn, closeBtn);
+      add(bar, idxSpan, center, right);
+      document.body.append(bar);
+    }
+    return bar;
+  }
+
+  function showAudioReadingBar(currIndex, total) {
+    const bar = ensureAudioReadingBar();
+    bar.classList.remove("hidden");
+    isAudioReadingActive = true;
+    updateAudioReadingBar(isAudioReadingPlaying, currIndex, total);
+  }
+
+  function hideAudioReadingBar() {
+    const bar = $("audioReadingBar");
+    if (bar) bar.classList.add("hidden");
+    isAudioReadingActive = false;
+    isAudioReadingPlaying = false;
+    clearReadingHighlight();
+  }
+
+  function updateAudioReadingBar(playing, curr, total) {
+    const bar = $("audioReadingBar");
+    if (!bar) return;
+    isAudioReadingPlaying = playing;
+    const playBtn = $("audioReadingPlayBtn");
+    if (playBtn) playBtn.textContent = playing ? "⏸" : "▶";
+    const idxSpan = bar.querySelector(".reading-bar-index");
+    if (idxSpan) {
+      idxSpan.textContent =
+        "第 " + (curr + 1) + " / " + Math.max(1, total) + " 句";
+    }
+    const speedBtn = $("audioReadingSpeedBtn");
+    if (speedBtn) {
+      speedBtn.textContent = (Number(S.settings.ttsRate) || 1.0) + "x";
+    }
+  }
+
+  function setReadingSentenceHighlight(index) {
+    clearReadingHighlight();
+    currentSentence = index;
+    const target = document.querySelector(
+      '.sentence[data-index="' + index + '"]',
+    );
+    if (target) {
+      target.classList.add("reading-active");
+      try {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+      } catch (_) {
+        target.scrollIntoView();
+      }
+    }
+  }
+
+  function clearReadingHighlight() {
+    document.querySelectorAll(".sentence.reading-active").forEach((el) => {
+      el.classList.remove("reading-active");
+    });
+  }
+
+  function seekReadingToSentence(index) {
+    currentSentence = index;
+    setReadingSentenceHighlight(index);
+    if (A && typeof A.seekBookReading === "function") {
+      A.seekBookReading(index);
+    }
+  }
   function updatePlayer() {
     const b = $("playButton");
     if (b) b.textContent = speech.playing ? "Ⅱ 暂停" : "▶ 播放";
   }
   function toggleListen() {
+    if (isAudioReadingActive) {
+      if (isAudioReadingPlaying) {
+        if (A && typeof A.pauseBookReading === "function") A.pauseBookReading();
+        else stopSpeech();
+      } else {
+        if (A && typeof A.resumeBookReading === "function")
+          A.resumeBookReading();
+        else startListen();
+      }
+      return;
+    }
     if (speech.playing) {
       stopSpeech();
       return;
@@ -2403,7 +2591,7 @@
   }
   function startListen() {
     pauseAuto();
-    stopSpeech();
+    stopSpeech(false);
     if (!A) return toast("系统朗读需要 Android 环境");
     const sentences = allSentences();
     if (!sentences.length) return;
@@ -2411,6 +2599,15 @@
       0,
       Math.min(currentSentence, sentences.length - 1),
     );
+    const speed = Number(S.settings.ttsRate) || 1.0;
+    if (A && typeof A.startBookReading === "function") {
+      isAudioReadingActive = true;
+      isAudioReadingPlaying = true;
+      showAudioReadingBar(currentSentence, sentences.length);
+      setReadingSentenceHighlight(currentSentence);
+      A.startBookReading(JSON.stringify(sentences), currentSentence, speed);
+      return;
+    }
     speech = {
       kind: "listen",
       playing: true,
@@ -3627,7 +3824,7 @@
       ),
     );
     parent.append(privacy);
-    const about = el("p", "muted", "lumeread 0.8.0");
+    const about = el("p", "muted", "lumeread 0.8.1");
     about.style.textAlign = "center";
     about.style.margin = "28px 0 10px";
     about.style.fontSize = "12px";
@@ -3810,6 +4007,41 @@
     },
     dictionaryInfoResult(id, value, error) {
       complete(id, value || null, error);
+    },
+    readingSentenceChanged(index, text) {
+      currentSentence = index;
+      setReadingSentenceHighlight(index);
+      updateAudioReadingBar(true, index, allSentences().length);
+    },
+    readingStateChanged(isPlaying, currentIndex, totalSentences) {
+      isAudioReadingActive = true;
+      isAudioReadingPlaying = isPlaying;
+      showAudioReadingBar(currentIndex, totalSentences);
+      setReadingSentenceHighlight(currentIndex);
+    },
+    readingFinished() {
+      const b = book();
+      if (
+        b &&
+        b.position.chapter + 1 < b.chapters.length &&
+        !S.settings.stopAtChapter
+      ) {
+        b.position = {
+          chapter: b.position.chapter + 1,
+          scroll: 0,
+          sentence: 0,
+        };
+        currentSentence = 0;
+        save();
+        render();
+        setTimeout(() => startListen(), 300);
+      } else {
+        hideAudioReadingBar();
+        toast("本章/全书朗读完毕");
+      }
+    },
+    readingError(message) {
+      toast("朗读遇到问题：" + message);
     },
     speechDone,
     speechError(message, utterance) {
