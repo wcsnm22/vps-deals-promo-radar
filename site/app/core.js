@@ -658,7 +658,7 @@
     const p = record(b.position) ? b.position : {};
     const chapter = Math.floor(finite(p.chapter, 0, 0, chapters.length - 1));
     const sentenceCount = sentences(chapters[chapter].text).length;
-    return {
+    const norm = {
       id:
         typeof b.id === "string" || typeof b.id === "number"
           ? String(b.id)
@@ -675,6 +675,10 @@
         fraction: finite(p.fraction, 0, 0, 1),
       },
     };
+    if (typeof b.cover === "string" && b.cover.startsWith("data:image/")) {
+      norm.cover = b.cover;
+    }
+    return norm;
   }
   const api = {
     state,

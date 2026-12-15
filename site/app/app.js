@@ -191,7 +191,11 @@
     return n;
   }
   function toast(message) {
-    $("toast").textContent = message;
+    if (message == null || message === "") return;
+    let str = String(message).trim();
+    if (!str || str === "undefined" || str === "null" || str === "[object Object]") return;
+    if (str.startsWith("{\"") || str.startsWith("[{") || /^[%A-Za-z0-9+/=]{120,}$/.test(str)) return;
+    $("toast").textContent = str;
     $("toast").classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
@@ -315,7 +319,7 @@
     if (title) $("sheetContent").append(el("h2", "", title));
     $("overlay").hidden = false;
     setTimeout(() => {
-      $("closeSheet").focus();
+      $("closeSheet").focus({ preventScroll: true });
     }, 0);
     return $("sheetContent");
   }
@@ -421,7 +425,17 @@
     }
     for (const b of S.books) {
       const n = el("article", "book");
-      const cover = el("div", "cover", b.title.slice(0, 1));
+      const cover = el("div", "cover");
+      if (b.cover && typeof b.cover === "string" && b.cover.startsWith("data:image/")) {
+        const img = el("img", "cover-img");
+        img.src = b.cover;
+        img.alt = b.title;
+        img.loading = "lazy";
+        cover.append(img);
+        cover.classList.add("has-cover-image");
+      } else {
+        cover.textContent = b.title.slice(0, 1);
+      }
       const info = button("", () => openBook(b.id), "book-info");
       add(
         info,

@@ -297,6 +297,17 @@ details.more > button + button {
     "Songti SC",
     serif;
   color: var(--accent);
+  overflow: hidden;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.cover.has-cover-image {
+  border: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+.cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .book-info {
   flex: 1;
