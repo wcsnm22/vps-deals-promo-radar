@@ -726,12 +726,15 @@
             }
           if (!r.isConnected) observer.disconnect();
         },
-        { root: r, rootMargin: "80px" },
+        { root: null, rootMargin: "150px" },
       );
       readingObserver = observer;
       learningBlocks.forEach((item) => {
         if (!item.para.querySelector(".translation"))
           observer.observe(item.para);
+      });
+      learningBlocks.slice(0, 5).forEach((item) => {
+        requestPairTranslation(item.para);
       });
     }
     r.addEventListener("scroll", () => {
@@ -1189,6 +1192,11 @@
     return id;
   }
   function cancelPendingTranslations(message, localOnly) {
+    if (!localOnly) {
+      queuedPairs.clear();
+      pairQueue.length = 0;
+      pairTranslationsActive = 0;
+    }
     for (const [id, p] of pending)
       if (["translate", "lookup"].includes(p.kind) && (!localOnly || p.local)) {
         clearTimeout(p.timer);
@@ -1342,7 +1350,7 @@
     drainPairQueue();
   }
   function drainPairQueue() {
-    while (pairTranslationsActive < 2 && pairQueue.length) {
+    while (pairTranslationsActive < 3 && pairQueue.length) {
       const pair = pairQueue.shift();
       if (!pair.isConnected) {
         queuedPairs.delete(pair);
@@ -3148,7 +3156,7 @@
       el(
         "p",
         "notice",
-        "每行一条。支持 CSV 格式与纯单词；保存时去重，最多 20000 条。",
+        "每行一条。支持 CSV 格式与纯单词；保存时去重，最多支持 100000 条。",
       ),
       area,
       button(
