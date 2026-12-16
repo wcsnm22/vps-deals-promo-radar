@@ -27,10 +27,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ -d apks ] && [ -f apks/lumeread-latest.apk ]; then
-            gh release create v0.8.2 apks/lumeread-latest.apk apks/lumeread-0.8.2.apk apks/lumeread-ios.zip \
+            gh release create v0.8.2 apks/lumeread-latest.apk apks/lumeread-0.8.2.apk apks/lumeread-ios.zip apks/LumaReader-voice-en-v1.zip \
               --title "lumeread v0.8.2" \
-              --notes "lumeread v0.8.2 正式测试版发布。全面升级整句朗读音质：告别机械音，实现与单字真人原声对齐的高保真美音/英音自然口音朗读。" || \
-            gh release upload v0.8.2 apks/lumeread-latest.apk apks/lumeread-0.8.2.apk apks/lumeread-ios.zip --clobber
+              --notes "lumeread v0.8.2 正式测试版发布。包含 APK、iOS 源码及 30MB 离线英语 Agent 语音包。" || \
+            gh release upload v0.8.2 apks/lumeread-latest.apk apks/lumeread-0.8.2.apk apks/lumeread-ios.zip apks/LumaReader-voice-en-v1.zip --clobber
           fi
 
       - name: Deploy to Cloudflare Pages (production branch)
