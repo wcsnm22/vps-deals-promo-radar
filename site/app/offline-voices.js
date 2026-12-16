@@ -114,9 +114,13 @@
     providerRow.append(el("span", "", "朗读语音来源"));
     const providerSelect = el("select", "speech-provider-choice");
     [
-      ["online", "🌐 原生高保真发音（免配置 · 推荐 · 100%有声）"],
-      ["system", "📱 安卓系统 TTS（内置变声魔改）"],
-      ["ai", "🤖 云端 AI 神经语音（高保真拟人）"],
+      ["system", "📱 本地系统 TTS 合成（系统默认 · 离线）"],
+      [
+        "agent",
+        "🧠 下载离线 Agent 合成（Sherpa-ONNX 离线神经语音 · 可选下载）",
+      ],
+      ["ai", "🤖 联网 AI API 接入（OpenAI / DeepSeek 等兼容接口）"],
+      ["youdao", "🌐 免费联网网易有道（美音 / 英音真人原声）"],
     ].forEach(([val, label]) => {
       const opt = el("option", "", label);
       opt.value = val;
@@ -125,15 +129,20 @@
     providerSelect.value = integration.settings.speechProvider || "system";
     providerRow.append(providerSelect);
 
-    const onlinePanel = el("div", "online-voice-panel");
     const systemPanel = el("div", "system-voice-panel");
+    const agentPanel = el("div", "agent-voice-panel");
     const aiPanel = el("div", "ai-voice-panel");
+    const youdaoPanel = el("div", "youdao-voice-panel");
 
     function updateProviderPanels() {
       const p = integration.settings.speechProvider || "system";
-      onlinePanel.hidden = p !== "online";
       systemPanel.hidden = p !== "system";
+      agentPanel.hidden = p !== "agent";
       aiPanel.hidden = p !== "ai";
+      youdaoPanel.hidden = p !== "youdao" && p !== "online";
+      if (host) {
+        host.style.display = p === "agent" ? "block" : "none";
+      }
     }
 
     providerSelect.onchange = () => {
@@ -143,39 +152,51 @@
       updateProviderPanels();
     };
 
-    // Online Voice Panel
-    const onlineRow = el("label", "field");
-    onlineRow.append(el("span", "", "英语发音偏好"));
-    const onlineAccentSelect = el("select", "online-accent-choice");
+    // Agent Panel
+    const agentNotice = el(
+      "p",
+      "muted",
+      "端侧离线神经网络语音（Sherpa-ONNX VITS），无需网络，纯本地推理。请在下方卡片中点击“下载”或“启用”所需语音包；未下载时将自动使用系统自带 TTS。",
+    );
+    agentPanel.append(agentNotice);
+
+    // Youdao Online Voice Panel
+    const youdaoRow = el("label", "field");
+    youdaoRow.append(el("span", "", "网易有道发音口音"));
+    const youdaoAccentSelect = el("select", "online-accent-choice");
     [
-      ["en-US", "美式发音 (US · 经典通用 · 原生音频)"],
-      ["en-GB", "英式发音 (UK · 纯正英音 · 原生音频)"],
+      ["en-US", "美式发音 (US · 美音真人原声)"],
+      ["en-GB", "英式发音 (UK · 英音真人原声)"],
     ].forEach(([val, label]) => {
       const opt = el("option", "", label);
       opt.value = val;
-      onlineAccentSelect.append(opt);
+      youdaoAccentSelect.append(opt);
     });
-    onlineAccentSelect.value = integration.settings.onlineAccent || "en-US";
-    onlineAccentSelect.onchange = () => {
+    youdaoAccentSelect.value =
+      integration.settings.enAccent === "uk" ? "en-GB" : "en-US";
+    youdaoAccentSelect.onchange = () => {
       if (integration.stopSpeech) integration.stopSpeech();
-      integration.settings.onlineAccent = onlineAccentSelect.value;
+      integration.settings.enAccent =
+        youdaoAccentSelect.value === "en-GB" ? "uk" : "us";
       integration.save();
     };
-    onlineRow.append(onlineAccentSelect);
-    const onlinePreviewBtn = button(
-      "试听英语发音",
+    youdaoRow.append(youdaoAccentSelect);
+    const youdaoPreviewBtn = button(
+      "试听有道发音",
       () => {
         if (integration.preview)
-          integration.preview(integration.settings.onlineAccent || "en-US");
+          integration.preview(
+            integration.settings.enAccent === "uk" ? "en-GB" : "en-US",
+          );
       },
       "pill",
     );
-    const onlineNotice = el(
+    const youdaoNotice = el(
       "p",
       "muted",
-      "单句、段落、点词均能流畅发音；单词走真人录音原声，彻底解决手机系统缺少英文发音库的静音问题。",
+      "免费联网调用网易有道音频流，美音/英音可选，纯真人录音质感，免费免配置。",
     );
-    onlinePanel.append(onlineRow, onlinePreviewBtn, onlineNotice);
+    youdaoPanel.append(youdaoRow, youdaoPreviewBtn, youdaoNotice);
 
     // AI Voice Panel
     const aiVoiceRow = el("label", "field");
@@ -272,12 +293,13 @@
       el(
         "p",
         "muted card-intro",
-        "使用设备系统 TTS 音色；英式 / 美式取决于系统已安装的语音包，联网音色必须明确选择。",
+        "使用设备系统 TTS 音色；英式 / 美式取决于系统已安装的语音包，联网音色必须明确选择；亦可选用离线神经网络 Agent 或网易有道真人发音。",
       ),
       providerRow,
-      onlinePanel,
-      aiPanel,
       systemPanel,
+      agentPanel,
+      aiPanel,
+      youdaoPanel,
       message,
     );
     parent.append(wrapper);
@@ -611,13 +633,14 @@
     hooks = integration;
     signature = "";
     host = el("section", "card offline-voice-settings");
-    host.style.display = "none";
+    host.style.display =
+      integration.settings.speechProvider === "agent" ? "block" : "none";
     host.append(
-      el("h3", "", "英语朗读声音 · 内置离线包"),
+      el("h3", "", "离线 Agent 语音包（Sherpa-ONNX VITS）"),
       el(
         "p",
         "muted card-intro",
-        "先选英语音色：设备系统 TTS，或无需下载的内置英语包；中文声音为辅助。",
+        "纯端侧离线运行，无需网络。点击“下载”或“启用”对应离线包；未下载时将自动使用手机系统自带 TTS。",
       ),
       el("p", "notice voice-message", "正在读取声音状态…"),
     );

@@ -153,7 +153,7 @@
       font: ["Georgia", "sans-serif", "monospace"],
       layout: ["scroll", "page"],
       listenMode: ["english", "alternating"],
-      speechProvider: ["online", "system", "ai"],
+      speechProvider: ["system", "agent", "ai", "youdao"],
       aiVoice: ["alloy", "nova", "echo", "fable", "onyx", "shimmer"],
       translationMode: ["click", "auto", "cached"],
       translationProvider: ["local", "cloud"],
