@@ -3310,7 +3310,6 @@
       button("导入格式与使用权说明", vocabularyHelp, "pill"),
     );
     parent.append(dict);
-    // if (window.LumaOfflineVoices) window.LumaOfflineVoices.mount(parent, { showSheet, stopSpeech });
     mountWordAI(parent);
     if (window.LumaLocalModels)
       window.LumaLocalModels.mount(parent, {

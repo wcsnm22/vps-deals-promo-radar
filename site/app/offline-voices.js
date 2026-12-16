@@ -33,8 +33,10 @@
     return l;
   }
   function error(text) {
-    if (host && host.isConnected)
-      host.querySelector(".voice-message").textContent = text;
+    if (host && host.isConnected && typeof host.querySelector === "function") {
+      const msg = host.querySelector(".voice-message");
+      if (msg) msg.textContent = text;
+    }
   }
   function invoke(method, ...args) {
     try {
@@ -140,7 +142,7 @@
       agentPanel.hidden = p !== "agent";
       aiPanel.hidden = p !== "ai";
       youdaoPanel.hidden = p !== "youdao" && p !== "online";
-      if (host) {
+      if (host && host.style) {
         host.style.display = p === "agent" ? "block" : "none";
       }
     }
@@ -156,9 +158,12 @@
     const agentNotice = el(
       "p",
       "muted",
-      "端侧离线神经网络语音（Sherpa-ONNX VITS），无需网络，纯本地推理。请在下方卡片中点击“下载”或“启用”所需语音包；未下载时将自动使用系统自带 TTS。",
+      "端侧离线神经网络语音（Sherpa-ONNX VITS），无需网络，纯本地推理。点击下方按钮下载离线语音包；未下载时将默认使用系统自带 TTS。",
     );
     agentPanel.append(agentNotice);
+    const agentContainer = el("div", "agent-voice-container");
+    agentPanel.append(agentContainer);
+    mount(agentContainer, integration);
 
     // Youdao Online Voice Panel
     const youdaoRow = el("label", "field");
@@ -475,6 +480,7 @@
     });
   }
   function controls(s) {
+    if (!host || typeof host.querySelector !== "function") return;
     const area = host.querySelector(".voice-choices");
     area.replaceChildren();
     for (const lang of ["en", "zh"]) {
@@ -522,6 +528,7 @@
     area.append(label);
   }
   function cards(s) {
+    if (!host || typeof host.querySelector !== "function") return;
     const list = host.querySelector(".voice-packs");
     list.replaceChildren();
     for (const pack of englishFirst(s.packs)) {
@@ -538,18 +545,23 @@
           Math.round(Number(pack.bytes || 0) / 1e6) +
             " MB · " +
             (pack.voices || []).length +
-            " 个音色 · 文件随安装包内置，不耗下载流量" +
-            (isEnglish
-              ? "；含英式、美式及其他英语口音，实际口音以模型试听为准"
-              : ""),
+            " 个音色 · 离线神经网络语音（端侧推理）" +
+            (isEnglish ? "；含英式、美式多口音" : ""),
         ),
       );
       const row = el("div", "row wrap");
       const download = button(
-        pack.installed ? "重新校验内置包" : "启用内置语音",
+        pack.installed
+          ? "已安装 · 重新校验"
+          : "下载离线声音包 (" +
+              Math.round(Number(pack.bytes || 0) / 1e6) +
+              " MB)",
         () => {
           stop();
-          invoke("activateEmbeddedVoice", pack.id);
+          invoke(
+            pack.installed ? "activateEmbeddedVoice" : "downloadOfflineVoice",
+            pack.id,
+          );
         },
         "primary",
       );
@@ -605,7 +617,8 @@
     }
     if (!s || typeof s !== "object") return;
     last = s;
-    if (!host || !host.isConnected) return;
+    if (!host || !host.isConnected || typeof host.querySelector !== "function")
+      return;
     host.querySelector(".voice-message").textContent = !s.engineAvailable
       ? "离线语音引擎不可用；系统朗读仍可使用。" + (s.engineError || "")
       : s.message ||
@@ -633,6 +646,7 @@
     hooks = integration;
     signature = "";
     host = el("section", "card offline-voice-settings");
+    if (!host.style) host.style = {};
     host.style.display =
       integration.settings.speechProvider === "agent" ? "block" : "none";
     host.append(
