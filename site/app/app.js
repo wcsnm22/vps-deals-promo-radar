@@ -957,6 +957,17 @@
         "%";
     if (f) f.style.width = progress(b) + "%";
   }
+  function pruneChapterMemory() {
+    queuedPairs.clear();
+    pairQueue.length = 0;
+    pairTranslationsActive = 0;
+    const keys = Object.keys(S.translationCache);
+    if (keys.length > 800) {
+      for (let i = 0; i < keys.length - 400; i++)
+        delete S.translationCache[keys[i]];
+    }
+    if (A && typeof A.cleanMemory === "function") A.cleanMemory();
+  }
   function changeChapter(index) {
     const b = book();
     if (index < 0 || index >= b.chapters.length) {
@@ -967,6 +978,7 @@
     b.position = { chapter: index, scroll: 0, sentence: 0 };
     currentSentence = 0;
     translationVisible.clear();
+    pruneChapterMemory();
     save();
     render();
     return true;
@@ -3636,15 +3648,28 @@
     detailsBlock(
       cache,
       "说明与更多",
-      el("p", "muted", "清空后需要时可重新翻译，不会影响书籍、词典或词单。"),
+      el(
+        "p",
+        "muted",
+        "自动在翻章或内存偏紧时平滑回收。清空后需要时可重新翻译，不影响书籍、词典或词单。",
+      ),
       button(
         "清空翻译缓存",
         () => {
           if (confirm("清空全部译文缓存？")) {
             S.translationCache = {};
+            pruneChapterMemory();
             save();
             render();
           }
+        },
+        "pill",
+      ),
+      button(
+        "⚡ 立即释放运行内存",
+        () => {
+          pruneChapterMemory();
+          toast("已深度释放运行内存与图形缓存");
         },
         "pill",
       ),
@@ -3695,10 +3720,14 @@
         "应用进入后台，本机翻译已请求暂停，请返回后重试。",
         true,
       );
+      pruneChapterMemory();
       remember();
       pause();
       save(true);
       nativeQuietScreen(false);
+    },
+    trimMemory(level) {
+      pruneChapterMemory();
     },
     bookImported(raw) {
       try {
