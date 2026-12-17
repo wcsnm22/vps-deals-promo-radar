@@ -359,6 +359,9 @@
     render();
   }
   function render() {
+    queuedPairs.clear();
+    pairQueue.length = 0;
+    pairTranslationsActive = 0;
     if (readingObserver) {
       readingObserver.disconnect();
       readingObserver = null;
@@ -1231,6 +1234,10 @@
     }
     ask("translate", text, context(text), (value, error) => {
       if (!error && value) {
+        const keys = Object.keys(S.translationCache);
+        if (keys.length > 2000) {
+          for (let i = 0; i < 400; i++) delete S.translationCache[keys[i]];
+        }
         S.translationCache[key] = String(value);
         save();
       }
