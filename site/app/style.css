@@ -969,7 +969,10 @@ details.card.more > summary {
   border-radius: 14px;
   padding: 6px 12px 10px;
   box-shadow: 0 8px 28px rgba(30, 34, 30, 0.14);
-  overflow: hidden;
+  display: flex !important;
+  flex-direction: column !important;
+  box-sizing: border-box;
+  overflow: hidden !important;
   pointer-events: auto;
   backdrop-filter: blur(16px) saturate(115%);
   -webkit-backdrop-filter: blur(16px) saturate(115%);
@@ -979,6 +982,7 @@ body.dark #overlay.anchored #sheet {
 }
 #overlay.anchored .sheet-top {
   height: 22px;
+  flex: 0 0 22px;
   background: transparent;
 }
 #overlay.anchored .sheet-top .handle {
@@ -993,8 +997,12 @@ body.dark #overlay.anchored #sheet {
   font-size: 16px;
 }
 #overlay.anchored #sheetContent {
-  max-height: calc(46dvh - 38px);
-  overflow: auto;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }

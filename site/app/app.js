@@ -77,7 +77,7 @@
       offsetX = viewport ? viewport.offsetLeft : 0,
       offsetY = viewport ? viewport.offsetTop : 0;
     sheet.style.width = Math.min(322, width - 20) + "px";
-    sheet.style.maxHeight = Math.min(360, height * 0.46) + "px";
+    sheet.style.maxHeight = Math.min(420, Math.floor(height * 0.52)) + "px";
     const alpha = Math.max(
         0.65,
         Math.min(1, (Number(S.settings.popoverOpacity) || 90) / 100),
