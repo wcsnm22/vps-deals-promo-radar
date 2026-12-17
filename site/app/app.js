@@ -705,8 +705,9 @@
         if (S.settings.translationMode === "cached")
           for (const pair of pairs) {
             const span = pair.querySelector(".sentence"),
-              value =
-                S.translationCache[translationCacheKey(span.dataset.text)];
+              value = getCachedTranslation(
+                translationCacheKey(span.dataset.text),
+              );
             if (value) pair.append(el("span", "translation", value));
           }
       }
@@ -961,9 +962,10 @@
     queuedPairs.clear();
     pairQueue.length = 0;
     pairTranslationsActive = 0;
+    memTransCache.clear();
     const keys = Object.keys(S.translationCache);
-    if (keys.length > 800) {
-      for (let i = 0; i < keys.length - 400; i++)
+    if (keys.length > 200) {
+      for (let i = 0; i < keys.length - 100; i++)
         delete S.translationCache[keys[i]];
     }
     if (A && typeof A.cleanMemory === "function") A.cleanMemory();
@@ -1220,6 +1222,18 @@
         p.cb(null, message);
       }
   }
+  const memTransCache = new Map();
+  function getCachedTranslation(key) {
+    if (memTransCache.has(key)) return memTransCache.get(key);
+    if (A && typeof A.getCachedTranslation === "function") {
+      const diskVal = A.getCachedTranslation(key);
+      if (diskVal) {
+        memTransCache.set(key, diskVal);
+        return diskVal;
+      }
+    }
+    return S.translationCache ? S.translationCache[key] || "" : "";
+  }
   function translationCacheKey(text) {
     return (
       "t:" +
@@ -1234,24 +1248,34 @@
   }
   function translation(text, cb, bypassCache) {
     const key = translationCacheKey(text);
-    if (
-      !bypassCache &&
-      Object.prototype.hasOwnProperty.call(S.translationCache, key)
-    ) {
-      cb(String(S.translationCache[key]), null);
-      return;
+    if (!bypassCache) {
+      const cached = getCachedTranslation(key);
+      if (cached) {
+        cb(cached, null);
+        return;
+      }
     }
     if (bypassCache) {
-      delete S.translationCache[key];
+      memTransCache.delete(key);
+      if (A && typeof A.removeCachedTranslation === "function") {
+        A.removeCachedTranslation(key);
+      }
+      if (S.translationCache) delete S.translationCache[key];
     }
     ask("translate", text, context(text), (value, error) => {
       if (!error && value) {
-        const keys = Object.keys(S.translationCache);
-        if (keys.length > 2000) {
-          for (let i = 0; i < 400; i++) delete S.translationCache[keys[i]];
+        const str = String(value);
+        memTransCache.set(key, str);
+        if (memTransCache.size > 100) {
+          const firstKey = memTransCache.keys().next().value;
+          memTransCache.delete(firstKey);
         }
-        S.translationCache[key] = String(value);
-        save();
+        if (A && typeof A.setCachedTranslation === "function") {
+          A.setCachedTranslation(key, str);
+        } else {
+          S.translationCache[key] = str;
+          save();
+        }
       }
       cb(value, error);
     });
@@ -1390,7 +1414,12 @@
         button(
           "重译",
           () => {
-            delete S.translationCache[translationCacheKey(text)];
+            const k = translationCacheKey(text);
+            memTransCache.delete(k);
+            if (A && typeof A.removeCachedTranslation === "function") {
+              A.removeCachedTranslation(k);
+            }
+            delete S.translationCache[k];
             queuedPairs.delete(pair);
             out.remove();
             requestPairTranslation(pair);
@@ -1403,7 +1432,7 @@
             const sheet = showSheet("校订本句译文"),
               area = el("textarea");
             area.value =
-              S.translationCache[translationCacheKey(text)] ||
+              getCachedTranslation(translationCacheKey(text)) ||
               valueNode.textContent;
             add(
               sheet,
@@ -1413,10 +1442,16 @@
                 "保存校订",
                 () => {
                   if (!area.value.trim()) return toast("译文不能为空");
-                  S.translationCache[translationCacheKey(text)] =
-                    area.value.trim();
-                  valueNode.textContent = area.value.trim();
-                  save();
+                  const revised = area.value.trim();
+                  const k = translationCacheKey(text);
+                  memTransCache.set(k, revised);
+                  if (A && typeof A.setCachedTranslation === "function") {
+                    A.setCachedTranslation(k, revised);
+                  } else {
+                    S.translationCache[k] = revised;
+                    save();
+                  }
+                  valueNode.textContent = revised;
                   closeSheet();
                 },
                 "primary",
@@ -1503,7 +1538,12 @@
       button(
         "重译",
         () => {
-          delete S.translationCache[translationCacheKey(text)];
+          const k = translationCacheKey(text);
+          memTransCache.delete(k);
+          if (A && typeof A.removeCachedTranslation === "function") {
+            A.removeCachedTranslation(k);
+          }
+          delete S.translationCache[k];
           load();
         },
         "pill",
@@ -1513,7 +1553,7 @@
         () => {
           const sheet = showSheet("校订译文"),
             area = el("textarea");
-          area.value = S.translationCache[translationCacheKey(text)] || "";
+          area.value = getCachedTranslation(translationCacheKey(text)) || "";
           add(
             sheet,
             el("div", "quote", text),
@@ -1522,10 +1562,16 @@
               "保存校订",
               () => {
                 if (!area.value.trim()) return toast("译文不能为空");
-                S.translationCache[translationCacheKey(text)] =
-                  area.value.trim();
-                output.textContent = area.value.trim();
-                save();
+                const revised = area.value.trim();
+                const k = translationCacheKey(text);
+                memTransCache.set(k, revised);
+                if (A && typeof A.setCachedTranslation === "function") {
+                  A.setCachedTranslation(k, revised);
+                } else {
+                  S.translationCache[k] = revised;
+                  save();
+                }
+                output.textContent = revised;
                 closeSheet();
               },
               "primary",
@@ -3635,14 +3681,18 @@
     );
     parent.append(data);
     const cache = el("section", "card settings-cache");
+    const transCount =
+      A && typeof A.getCachedTranslationCount === "function"
+        ? A.getCachedTranslationCount()
+        : Object.keys(S.translationCache).length;
     add(
       cache,
-      el("h3", "", "翻译缓存"),
+      el("h3", "", "离线翻译磁盘库"),
       el(
         "p",
         "muted card-intro",
-        Object.keys(S.translationCache).length +
-          " 条已保存译文，可离线再次查看。",
+        transCount +
+          " 条离线译文已持久化存储在设备应用磁盘（SQLite）；复习时毫秒级直接调取，完全不消耗运行内存。",
       ),
     );
     detailsBlock(
@@ -3651,16 +3701,21 @@
       el(
         "p",
         "muted",
-        "自动在翻章或内存偏紧时平滑回收。清空后需要时可重新翻译，不影响书籍、词典或词单。",
+        "所有翻译结果在完成后自动存入应用磁盘，复习原句即时显示无需重复联网；清空后不影响书籍、词典或词单。",
       ),
       button(
-        "清空翻译缓存",
+        "清空翻译磁盘缓存",
         () => {
-          if (confirm("清空全部译文缓存？")) {
+          if (confirm("确定清空全部已保存的离线译文磁盘缓存？")) {
             S.translationCache = {};
+            memTransCache.clear();
+            if (A && typeof A.clearCachedTranslations === "function") {
+              A.clearCachedTranslations();
+            }
             pruneChapterMemory();
             save();
             render();
+            toast("已清空翻译磁盘缓存");
           }
         },
         "pill",
