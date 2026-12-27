@@ -149,7 +149,7 @@
       s.settings[k] = finite(input[k], s.settings[k], bounds[0], bounds[1]);
     }
     for (const [k, values] of Object.entries({
-      theme: ["cream", "dark"],
+      theme: ["cream", "parchment", "bamboo", "dark"],
       font: ["Georgia", "sans-serif", "monospace"],
       layout: ["scroll", "page"],
       listenMode: ["english", "alternating"],

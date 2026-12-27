@@ -37,6 +37,75 @@
     pairTranslationsActive = 0;
   let sleepTimer = null;
   let sheetGeneration = 0;
+  const THEMES = {
+    cream: {
+      id: "cream",
+      name: "素纸白",
+      bg: "#F7F4EB",
+      surface: "#FFFFFF",
+      text: "#1E221E",
+      muted: "#666A63",
+      accent: "#87915D",
+    },
+    parchment: {
+      id: "parchment",
+      name: "古籍黄",
+      bg: "#EDE4D3",
+      surface: "#F5EFE3",
+      text: "#3A3226",
+      muted: "#7B7060",
+      accent: "#7A5C38",
+    },
+    bamboo: {
+      id: "bamboo",
+      name: "竹青绿",
+      bg: "#E3EAE4",
+      surface: "#EEF3EF",
+      text: "#232B24",
+      muted: "#5C6B5E",
+      accent: "#4E7254",
+    },
+    dark: {
+      id: "dark",
+      name: "深橄榄",
+      bg: "#1C1F1C",
+      surface: "#252925",
+      text: "#E5E3D8",
+      muted: "#8E928A",
+      accent: "#9BA571",
+    },
+  };
+  const THEME_ORDER = ["cream", "parchment", "bamboo", "dark"];
+  function activeTheme() {
+    if (THEMES[S.settings.theme]) return THEMES[S.settings.theme];
+    return THEMES.cream;
+  }
+  function applyTheme(themeId) {
+    const t = THEMES[themeId] || THEMES.cream;
+    S.settings.theme = t.id;
+    if (t.id === "dark") {
+      S.settings.darkBackground = t.bg;
+      S.settings.darkTextColor = t.text;
+    } else {
+      S.settings.background = t.bg;
+      S.settings.textColor = t.text;
+    }
+    style();
+    positionPopover();
+    save();
+  }
+  let chromeVisible = false;
+  let justClosedSheet = false;
+  let shelfMode = "desk";
+  let deskIndex = 0;
+  let deskUserPicked = false;
+  function setReaderChrome(visible) {
+    chromeVisible = !!visible;
+    document.body.classList.toggle(
+      "chrome-visible",
+      view === "reader" && chromeVisible,
+    );
+  }
   let popupAnchor = null,
     popupObserver = null,
     activeWordRequest = null,
@@ -78,14 +147,12 @@
       offsetY = viewport ? viewport.offsetTop : 0;
     sheet.style.width = Math.min(322, width - 20) + "px";
     sheet.style.maxHeight = Math.min(420, Math.floor(height * 0.52)) + "px";
-    const alpha = Math.max(
+    const t = activeTheme(),
+      alpha = Math.max(
         0.65,
-        Math.min(1, (Number(S.settings.popoverOpacity) || 90) / 100),
+        Math.min(1, (Number(S.settings.popoverOpacity) || 88) / 100),
       ),
-      hex =
-        S.settings.theme === "dark"
-          ? S.settings.darkBackground || "#1C1F1C"
-          : S.settings.background || "#F7F4EB",
+      hex = t.surface,
       match = /^#([0-9a-f]{6})$/i.exec(hex);
     if (match) {
       const rgb = match[1].match(/../g).map((v) => parseInt(v, 16));
@@ -134,8 +201,13 @@
         popupAnchor &&
         !$("sheet").contains(e.target) &&
         !popupAnchor.contains(e.target)
-      )
+      ) {
+        justClosedSheet = true;
+        setTimeout(() => {
+          justClosedSheet = false;
+        }, 320);
         closeSheet();
+      }
     },
     { capture: true },
   );
@@ -261,35 +333,70 @@
     }
   }
   function style() {
-    const dark = S.settings.theme === "dark";
+    const t = activeTheme();
+    const dark = t.id === "dark";
+    document.documentElement.dataset.theme = t.id;
+    document.body.dataset.theme = t.id;
     document.body.classList.toggle("dark", dark);
-    const bg = dark
-      ? S.settings.darkBackground || "#1C1F1C"
-      : S.settings.background || "#F7F4EB";
-    document.body.style.setProperty("--bg", bg);
+    const presetBg = t.bg.toLowerCase();
+    const savedBg = (
+      dark ? S.settings.darkBackground : S.settings.background
+    ) || t.bg;
+    const isCustomBg =
+      savedBg &&
+      savedBg.toLowerCase() !== presetBg &&
+      !Object.values(THEMES).some(
+        (item) => item.bg.toLowerCase() === savedBg.toLowerCase(),
+      );
+    const effectiveBg = isCustomBg ? savedBg : t.bg;
+    if (isCustomBg) {
+      document.documentElement.style.setProperty("--bg", effectiveBg);
+      document.body.style.setProperty("--bg", effectiveBg);
+    } else {
+      document.documentElement.style.removeProperty("--bg");
+      document.body.style.removeProperty("--bg");
+    }
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute("content", bg);
+    if (meta) meta.setAttribute("content", effectiveBg);
     document.documentElement.style.setProperty(
       "--paragraph-gap",
       (Number(S.settings.paragraphSpacing) || 1.5) + "em",
     );
     const r = $("reading");
     if (r) {
-      r.style.fontFamily = S.settings.font + ", serif";
+      r.style.fontFamily =
+        S.settings.font === "Georgia"
+          ? 'Georgia, "Songti SC", "Noto Serif SC", serif'
+          : S.settings.font === "sans-serif"
+            ? '-apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI", sans-serif'
+            : S.settings.font;
       r.style.fontSize = S.settings.fontSize + "px";
       r.style.lineHeight = S.settings.lineHeight;
       r.style.paddingLeft = S.settings.margin + "px";
       r.style.paddingRight = S.settings.margin + "px";
-      r.style.color = dark
-        ? S.settings.darkTextColor || "#E5E3D8"
-        : S.settings.textColor || "#1E221E";
+      const presetText = t.text.toLowerCase();
+      const savedText = (
+        dark ? S.settings.darkTextColor : S.settings.textColor
+      ) || t.text;
+      const isCustomText =
+        savedText &&
+        savedText.toLowerCase() !== presetText &&
+        !Object.values(THEMES).some(
+          (item) => item.text.toLowerCase() === savedText.toLowerCase(),
+        );
+      r.style.color = isCustomText ? savedText : t.text;
     }
   }
   function pauseAuto() {
     clearInterval(autoTimer);
     autoTimer = null;
     const b = $("autoButton");
-    if (b) b.textContent = "自动翻页";
+    if (b) {
+      b.classList.remove("active");
+      const labelNode = b.querySelector("span:last-child");
+      if (labelNode) labelNode.textContent = "自动翻页";
+      else b.textContent = "自动翻页";
+    }
   }
   function stopSpeech(notifyNative) {
     clearTimeout(sleepTimer);
@@ -343,11 +450,90 @@
     if (e.key === "Escape") closeSheet();
   });
   $("brand").onclick = () => navigate("library");
-  $("theme").onclick = () => {
-    S.settings.theme = S.settings.theme === "dark" ? "cream" : "dark";
-    style();
-    save();
-  };
+  if ($("theme")) {
+    $("theme").onclick = () => {
+      applyTheme(S.settings.theme === "dark" ? "cream" : "dark");
+    };
+  }
+  function createSearchSvg() {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", "17");
+    svg.setAttribute("height", "17");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "1.9");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const c = document.createElementNS(ns, "circle");
+    c.setAttribute("cx", "11");
+    c.setAttribute("cy", "11");
+    c.setAttribute("r", "7");
+    const l = document.createElementNS(ns, "line");
+    l.setAttribute("x1", "20");
+    l.setAttribute("y1", "20");
+    l.setAttribute("x2", "16.65");
+    l.setAttribute("y2", "16.65");
+    svg.append(c, l);
+    return svg;
+  }
+  function shelfSearchSheet() {
+    const n = showSheet("搜索书架");
+    const q = input("");
+    q.placeholder = "输入书名、作者或章节名称";
+    const result = el("div", "search-results");
+    add(n, label("快速查找本地书籍", q), result);
+    function runSearch() {
+      result.replaceChildren();
+      const query = q.value.trim().toLowerCase();
+      if (!S.books.length) {
+        result.append(el("p", "muted", "书架暂无书籍，请先导入 EPUB 或 TXT。"));
+        return;
+      }
+      const matches = !query
+        ? S.books
+        : S.books.filter(
+            (b) =>
+              b.title.toLowerCase().includes(query) ||
+              (b.author && b.author.toLowerCase().includes(query)) ||
+              b.chapters.some((c) => c.title.toLowerCase().includes(query)),
+          );
+      if (!matches.length) {
+        result.append(el("p", "muted", "未找到匹配的书籍"));
+        return;
+      }
+      matches.forEach((b) => {
+        const item = button(
+          "",
+          () => {
+            closeSheet();
+            openBook(b.id);
+          },
+          "",
+        );
+        add(
+          item,
+          el("span", "", b.title),
+          el(
+            "small",
+            "",
+            (b.author ? b.author + " · " : "") +
+              b.chapters.length +
+              " 章 · 已读 " +
+              progress(b) +
+              "%",
+          ),
+        );
+        result.append(item);
+      });
+    }
+    q.oninput = runSearch;
+    runSearch();
+    q.focus();
+  }
+  if ($("shelfSearch")) $("shelfSearch").onclick = shelfSearchSheet;
   $("nav")
     .querySelectorAll("button")
     .forEach((b) => (b.onclick = () => navigate(b.dataset.view)));
@@ -355,6 +541,7 @@
     remember();
     pause();
     view = next;
+    chromeVisible = false;
     closeSheet();
     render();
   }
@@ -367,17 +554,33 @@
       readingObserver = null;
     }
     document.body.classList.toggle("reader", view === "reader");
+    setReaderChrome(view === "reader" ? chromeVisible : false);
     $("main").replaceChildren();
     $("nav")
       .querySelectorAll("button")
       .forEach((b) => b.classList.toggle("active", b.dataset.view === view));
     const brand = $("brand");
+    const appbarActions = $("appbarActions");
     if (view === "reader") {
       brand.replaceChildren(
-        el("span", "reader-title", "‹ " + (book() ? book().title : "返回书库")),
+        el("span", "reader-title", "‹ " + (book() ? book().title : "返回书架")),
       );
+      if (appbarActions) {
+        const searchBtn = button("", search, "circle-icon");
+        searchBtn.setAttribute("aria-label", "搜索本书");
+        searchBtn.append(createSearchSvg());
+        const bmBtn = button("♧ 书签", addBookmark, "pill");
+        appbarActions.replaceChildren(searchBtn, bmBtn);
+      }
     } else {
       brand.replaceChildren(el("span", "brand-title", "lumeread"));
+      if (appbarActions) {
+        const searchBtn = button("", shelfSearchSheet, "circle-icon");
+        searchBtn.id = "shelfSearch";
+        searchBtn.setAttribute("aria-label", "搜索书架");
+        searchBtn.append(createSearchSvg());
+        appbarActions.replaceChildren(searchBtn);
+      }
     }
     if (view === "library") library();
     else if (view === "reader") reader();
@@ -398,110 +601,400 @@
     parent.append(n);
   }
   function library() {
-    const last = book();
-    if (last) {
-      const hero = el("section", "hero");
-      add(
-        hero,
-        el("h2", "", last.title),
-        el(
-          "p",
-          "muted",
-          "第 " +
-            (last.position.chapter + 1) +
-            " 章 · 已读 " +
-            progress(last) +
-            "%",
-        ),
-        button("继续阅读  →", () => openBook(last.id), "primary"),
-      );
-      $("main").append(hero);
-    }
-    const head = el("div", "section-head");
-    add(
-      head,
-      el("h2", "", "我的书架  " + S.books.length),
-      button("＋ 导入", () => native("importBook"), "pill"),
+    const books = S.books;
+    const header = el("div", "desk-header");
+    const headerLeft = el("div", "desk-header-left");
+    const headerTitle = el(
+      "h2",
+      "",
+      shelfMode === "desk" ? "在读书桌" : "全部书籍",
     );
-    $("main").append(head);
-    if (!S.books.length) {
-      empty(
-        $("main"),
-        "▤",
-        "书架暂无书籍",
-        "支持导入 EPUB 与 TXT 格式书籍，离线阅读。",
-        button("＋ 导入第一本书", () => native("importBook"), "primary"),
-      );
-    }
-    for (const b of S.books) {
-      const n = el("article", "book");
-      const cover = el("div", "cover");
-      if (
-        b.cover &&
-        typeof b.cover === "string" &&
-        b.cover.startsWith("data:image/")
-      ) {
-        const img = el("img", "cover-img");
-        img.src = b.cover;
-        img.alt = b.title;
-        img.loading = "lazy";
-        cover.append(img);
-        cover.classList.add("has-cover-image");
-      } else {
-        cover.textContent = b.title.slice(0, 1);
-      }
-      const info = button("", () => openBook(b.id), "book-info");
-      add(
-        info,
-        el("h3", "", b.title),
-        el(
-          "small",
-          "",
-          b.chapters.length +
-            " 章节 · " +
-            (b.position ? "已读 " + progress(b) + "%" : "尚未开始"),
+    const counter = el(
+      "span",
+      "desk-counter",
+      books.length
+        ? shelfMode === "desk"
+          ? "1 / " + books.length
+          : books.length + " 本"
+        : "0 本",
+    );
+    add(headerLeft, headerTitle, counter);
+    const headerActions = el("div", "desk-header-actions");
+    if (books.length) {
+      headerActions.append(
+        button(
+          shelfMode === "desk" ? "平铺" : "书桌",
+          () => {
+            shelfMode = shelfMode === "desk" ? "grid" : "desk";
+            render();
+          },
+          "pill",
         ),
       );
-      const bar = el("div", "progress"),
-        fill = el("i");
-      fill.style.width = progress(b) + "%";
-      bar.append(fill);
-      info.append(bar);
-      add(
-        n,
-        cover,
-        info,
-        button("⋯", () => bookMenu(b), "icon"),
-      );
-      $("main").append(n);
     }
-    const sourcesSection = el("section", "card book-sources-card");
-    const sourcesHead = el("h3", "", "探索公版书籍 · 免费安全书源");
+    headerActions.append(button("＋ 导入", () => native("importBook"), "pill"));
+    add(header, headerLeft, headerActions);
+    $("main").append(header);
+
+    if (!books.length) {
+      const emptyDesk = el("section", "desk-empty");
+      add(
+        emptyDesk,
+        el("div", "desk-empty-book", "＋"),
+        el("h3", "", "书桌尚空"),
+        el("p", "", "导入本地 EPUB 或 TXT 书籍，左右滑动切换在读书籍。"),
+        button("＋ 导入书籍", () => native("importBook"), "primary"),
+      );
+      $("main").append(emptyDesk);
+    } else if (shelfMode === "desk") {
+      if (!deskUserPicked && S.currentBookId) {
+        const curIdx = books.findIndex((b) => b.id === S.currentBookId);
+        if (curIdx >= 0) deskIndex = curIdx;
+      }
+      deskIndex = Math.max(0, Math.min(deskIndex, books.length - 1));
+
+      const stage = el("section", "desk-stage");
+      stage.setAttribute("aria-label", "横向滑动切换书籍");
+      const track = el("div", "desk-track");
+      const cards = [];
+
+      // 居中焦点信息面板（随滑动同步更新）
+      const detail = el("section", "desk-detail");
+      const statusBadge = el("span", "desk-status-badge", "");
+      const detailTitle = el("h3", "desk-detail-title", "");
+      const detailMeta = el("p", "desk-detail-meta", "");
+      const detailProg = el("div", "desk-detail-progress");
+      const progBar = el("div", "progress"),
+        progFill = el("i");
+      progBar.append(progFill);
+      const progPct = el("span", "desk-detail-percent", "");
+      add(detailProg, progBar, progPct);
+      const detailActions = el("div", "desk-detail-actions");
+      const readBtn = button("继续阅读", () => {
+        const focused = books[deskIndex];
+        if (focused) openBook(focused.id);
+      }, "primary desk-read-btn");
+      const detailMore = button("⋯", () => {
+        const focused = books[deskIndex];
+        if (focused) bookMenu(focused);
+      }, "circle-icon");
+      detailMore.setAttribute("aria-label", "更多操作");
+      add(detailActions, readBtn, detailMore);
+      add(
+        detail,
+        statusBadge,
+        detailTitle,
+        detailMeta,
+        detailProg,
+        detailActions,
+      );
+
+      // 底部迷你封面快速切换条（模仿蜗牛书桌底部切书器）
+      const switcherWrap = el("div", "desk-switcher-wrap");
+      const switcher = el("div", "desk-switcher");
+      switcher.setAttribute("role", "tablist");
+      switcher.setAttribute("aria-label", "快速切换书籍");
+      const thumbs = [];
+
+      function scrollToBook(idx, smooth = true) {
+        const target = cards[idx];
+        if (!target) return;
+        const left =
+          target.offsetLeft - (track.clientWidth - target.offsetWidth) / 2;
+        track.scrollTo({
+          left: Math.max(0, left),
+          behavior: smooth ? "smooth" : "auto",
+        });
+      }
+
+      function syncDetail(idx) {
+        const b = books[idx];
+        if (!b) return;
+        const pct = progress(b);
+        const curChapter = b.chapters && b.chapters[b.position.chapter];
+        const isLast = b.id === S.currentBookId;
+        counter.textContent = idx + 1 + " / " + books.length;
+        statusBadge.textContent = isLast
+          ? "正在阅读"
+          : pct > 0
+            ? "已读 " + pct + "%"
+            : "待翻开";
+        detailTitle.textContent = b.title;
+        detailMeta.textContent =
+          (b.author && String(b.author).trim() ? b.author + " · " : "") +
+          "第 " +
+          (b.position.chapter + 1) +
+          " 章" +
+          (curChapter && curChapter.title ? " · " + curChapter.title : "");
+        progFill.style.width = pct + "%";
+        progPct.textContent = pct + "%";
+        readBtn.textContent = pct > 0 || isLast ? "继续阅读" : "开始阅读";
+        cards.forEach((c, i) => c.classList.toggle("is-active", i === idx));
+        thumbs.forEach((th, i) => {
+          const active = i === idx;
+          th.classList.toggle("active", active);
+          th.setAttribute("aria-selected", String(active));
+        });
+        const activeThumb = thumbs[idx];
+        if (activeThumb && typeof activeThumb.scrollIntoView === "function") {
+          activeThumb.scrollIntoView({
+            inline: "center",
+            block: "nearest",
+            behavior: "smooth",
+          });
+        }
+      }
+
+      books.forEach((b, idx) => {
+        const card = el("article", "book desk-card");
+        card.dataset.bookId = b.id;
+        card.dataset.index = String(idx);
+        const pct = progress(b);
+
+        let pointerDownActive = null;
+        const coverBtn = button(
+          "",
+          () => {
+            const shouldOpen =
+              pointerDownActive !== null ? pointerDownActive : idx === deskIndex;
+            pointerDownActive = null;
+            if (shouldOpen) {
+              openBook(b.id);
+            } else {
+              deskUserPicked = true;
+              deskIndex = idx;
+              syncDetail(idx);
+              scrollToBook(idx, true);
+            }
+          },
+          "desk-cover-btn book-info",
+        );
+        coverBtn.addEventListener(
+          "pointerdown",
+          () => {
+            pointerDownActive = idx === deskIndex;
+          },
+          { passive: true },
+        );
+        coverBtn.setAttribute("aria-label", "阅读 " + b.title);
+
+        const cover = el("div", "desk-cover");
+        if (
+          b.cover &&
+          typeof b.cover === "string" &&
+          b.cover.startsWith("data:image/")
+        ) {
+          const img = el("img", "cover-img");
+          img.src = b.cover;
+          img.alt = b.title;
+          img.loading = "lazy";
+          cover.append(img);
+          cover.classList.add("has-cover-image");
+        } else {
+          const center = el("div", "desk-cover-center");
+          add(
+            center,
+            el("span", "desk-cover-glyph", b.title.slice(0, 1)),
+            el("span", "desk-cover-title", b.title),
+          );
+          add(
+            cover,
+            el("span", "desk-cover-frame"),
+            el("span", "desk-cover-tag", "lumeread"),
+            center,
+            el(
+              "span",
+              "desk-cover-foot",
+              b.chapters.length + " 章 · " + pct + "%",
+            ),
+          );
+        }
+        coverBtn.append(cover);
+
+        const moreBtn = button("⋯", () => bookMenu(b), "book-more");
+        moreBtn.setAttribute("aria-label", "更多操作");
+        add(card, coverBtn, moreBtn);
+        track.append(card);
+        cards.push(card);
+
+        const thumb = el("button", "desk-thumb");
+        thumb.type = "button";
+        thumb.setAttribute("role", "tab");
+        thumb.setAttribute("aria-label", b.title);
+        thumb.title = b.title;
+        if (
+          b.cover &&
+          typeof b.cover === "string" &&
+          b.cover.startsWith("data:image/")
+        ) {
+          const img = el("img");
+          img.src = b.cover;
+          img.alt = b.title;
+          thumb.append(img);
+        } else {
+          thumb.textContent = b.title.slice(0, 1);
+        }
+        thumb.onclick = () => {
+          if (idx === deskIndex) {
+            openBook(b.id);
+          } else {
+            deskUserPicked = true;
+            deskIndex = idx;
+            syncDetail(idx);
+            scrollToBook(idx, true);
+          }
+        };
+        switcher.append(thumb);
+        thumbs.push(thumb);
+      });
+
+      stage.append(track);
+      switcherWrap.append(switcher);
+      add($("main"), stage, detail);
+      if (books.length > 1) $("main").append(switcherWrap);
+
+      let rafId = 0;
+      function updateDeskCards() {
+        rafId = 0;
+        if (!track.isConnected || !cards.length) return;
+        const center = track.scrollLeft + track.clientWidth / 2;
+        const step = Math.max(120, (cards[0].offsetWidth || 200) + 14);
+        let nearest = deskIndex;
+        let bestDist = Infinity;
+        cards.forEach((card, i) => {
+          const cardCenter = card.offsetLeft + card.offsetWidth / 2;
+          const dist = (cardCenter - center) / step;
+          const absDist = Math.abs(dist);
+          const focus = Math.max(0, 1 - absDist);
+          card.style.setProperty("--focus", focus.toFixed(3));
+          card.style.setProperty(
+            "--offset",
+            Math.max(-1.4, Math.min(1.4, dist)).toFixed(3),
+          );
+          if (absDist < bestDist) {
+            bestDist = absDist;
+            nearest = i;
+          }
+        });
+        if (nearest !== deskIndex) {
+          deskUserPicked = true;
+          deskIndex = nearest;
+          syncDetail(deskIndex);
+        }
+      }
+
+      track.addEventListener(
+        "scroll",
+        () => {
+          if (!rafId) rafId = requestAnimationFrame(updateDeskCards);
+        },
+        { passive: true },
+      );
+
+      stage.addEventListener(
+        "wheel",
+        (e) => {
+          if (Math.abs(e.deltaY) > Math.abs(e.deltaX) && Math.abs(e.deltaY) > 8) {
+            e.preventDefault();
+            const next = Math.max(
+              0,
+              Math.min(books.length - 1, deskIndex + (e.deltaY > 0 ? 1 : -1)),
+            );
+            if (next !== deskIndex) {
+              deskUserPicked = true;
+              deskIndex = next;
+              syncDetail(next);
+              scrollToBook(next, true);
+            }
+          }
+        },
+        { passive: false },
+      );
+
+      syncDetail(deskIndex);
+      requestAnimationFrame(() => {
+        scrollToBook(deskIndex, false);
+        updateDeskCards();
+      });
+    } else {
+      const grid = el("div", "shelf-grid");
+      for (const b of books) {
+        const n = el("article", "book");
+        const coverWrap = el("div", "cover-wrap");
+        const coverBtn = button("", () => openBook(b.id), "cover-btn");
+        coverBtn.setAttribute("aria-label", "阅读 " + b.title);
+        const cover = el("div", "cover");
+        if (
+          b.cover &&
+          typeof b.cover === "string" &&
+          b.cover.startsWith("data:image/")
+        ) {
+          const img = el("img", "cover-img");
+          img.src = b.cover;
+          img.alt = b.title;
+          img.loading = "lazy";
+          cover.append(img);
+          cover.classList.add("has-cover-image");
+        } else {
+          add(
+            cover,
+            el("span", "cover-glyph", b.title.slice(0, 1)),
+            el("span", "cover-title-preview", b.title),
+          );
+        }
+        coverBtn.append(cover);
+        const moreBtn = button("⋯", () => bookMenu(b), "book-more");
+        moreBtn.setAttribute("aria-label", "更多操作");
+        add(coverWrap, coverBtn, moreBtn);
+
+        const info = button("", () => openBook(b.id), "book-info");
+        const authorLine =
+          (b.author && String(b.author).trim()) ||
+          b.chapters.length +
+            " 章 · " +
+            (b.position ? progress(b) + "%" : "未开始");
+        const bar = el("div", "progress book-progress"),
+          fill = el("i");
+        fill.style.width = progress(b) + "%";
+        bar.append(fill);
+        add(
+          info,
+          el("h3", "", b.title),
+          el("span", "book-author", authorLine),
+          bar,
+        );
+        add(n, coverWrap, info);
+        grid.append(n);
+      }
+      $("main").append(grid);
+    }
+    const sourcesSection = el("details", "card more book-sources-card");
+    const sourcesSummary = el("summary", "", "公版书源 · 免费 EPUB / TXT");
     const sourcesIntro = el(
       "p",
       "muted card-intro",
-      "拾页不内置受版权保护的电子书。你可在以下合法的公共版权或开源电子书平台下载 EPUB / TXT，然后点击上方“＋ 导入”放入书架离线阅读：",
+      "lumeread 不内置受版权保护的书籍。可在以下公共领域平台下载 EPUB / TXT 后点击「＋ 导入」离线阅读：",
     );
     const sourceList = el("div", "book-source-list");
     const sources = [
       {
         name: "Project Gutenberg（古登堡计划）",
-        desc: "历史最悠久的公共版权数字化图书馆，收录超 7 万本免费公版经典公开发行英文电子书（EPUB/TXT）。",
+        desc: "收录超 7 万本免费公版英文电子书（EPUB / TXT）。",
         url: "https://www.gutenberg.org",
       },
       {
         name: "Standard Ebooks",
-        desc: "高质量排版与现代制作标准的公共版权电子书开源项目，排版典雅，提供精制 EPUB 格式。",
+        desc: "现代精排公共版权电子书开源项目，提供高质量 EPUB。",
         url: "https://standardebooks.org",
       },
       {
         name: "Internet Archive（互联网档案馆）",
-        desc: "海量数字化图书和历史文献典藏平台，含数百万本开放版权与公共领域书籍。",
+        desc: "开放版权与公共领域数字化图书典藏平台。",
         url: "https://archive.org",
       },
       {
         name: "LibriVox",
-        desc: "志愿者录制的公共领域免费有声书与对应公版文本项目，适合配合听读阅读原文。",
+        desc: "公共领域免费有声书与对应文本，适合配合听读。",
         url: "https://librivox.org",
       },
     ];
@@ -521,14 +1014,14 @@
     });
     const sourcesMore = el("details", "more");
     sourcesMore.append(
-      el("summary", "", "如何导入到拾页？"),
+      el("summary", "", "如何导入到 lumeread？"),
       el(
         "p",
         "muted",
-        "在手机浏览器中打开上述书源下载 .epub 或 .txt 文件后，返回拾页点击“＋ 导入”选择该文件即可。文件将安全储存于本机，全程离线保护隐私。",
+        "下载 .epub 或 .txt 文件后，返回 lumeread 点击「＋ 导入」选择该文件即可，数据仅保存在本机。",
       ),
     );
-    add(sourcesSection, sourcesHead, sourcesIntro, sourceList, sourcesMore);
+    add(sourcesSection, sourcesSummary, sourcesIntro, sourceList, sourcesMore);
     $("main").append(sourcesSection);
   }
   function progress(b) {
@@ -582,6 +1075,7 @@
       return;
     }
     S.currentBookId = id;
+    deskUserPicked = false;
     b.position = b.position || { chapter: 0, scroll: 0, sentence: 0 };
     if (loc) {
       b.position.chapter = Math.min(
@@ -593,6 +1087,7 @@
     }
     currentSentence = b.position.sentence || 0;
     translationVisible.clear();
+    chromeVisible = false;
     view = "reader";
     closeSheet();
     render();
@@ -611,6 +1106,7 @@
       Math.min(b.position.chapter, b.chapters.length - 1),
     );
     const top = el("section", "reader-top"),
+      topInner = el("div", "reader-top-inner"),
       tabs = el("div", "tabs");
     [
       ["read", "原文阅读"],
@@ -631,17 +1127,16 @@
         ),
       ),
     );
-    top.append(tabs);
-    const tools = el("div", "reader-tools");
-    add(
-      tools,
-      button("☷ 目录", toc),
-      button("⌕ 搜索", search),
-      button("♧ 书签", addBookmark),
-      button("Aa 排版", appearance),
-    );
-    if (mode === "learn") tools.append(button("译文选项", learningPreferences));
-    top.append(tools);
+    topInner.append(tabs);
+    if (mode === "learn") {
+      topInner.append(
+        button("译文选项", learningPreferences, "pill reader-top-extra"),
+      );
+    }
+    if (!$("appbarActions")) {
+      topInner.append(button("♧ 书签", addBookmark, "pill reader-top-extra"));
+    }
+    top.append(topInner);
     $("main").append(top);
     const r = el("article", "reading");
     r.id = "reading";
@@ -761,6 +1256,50 @@
     ["pointerdown", "wheel", "keydown"].forEach((t) =>
       r.addEventListener(t, interaction, { passive: true }),
     );
+    let tapStartX = 0,
+      tapStartY = 0,
+      tapMoved = false;
+    r.addEventListener(
+      "pointerdown",
+      (e) => {
+        tapStartX = e.clientX;
+        tapStartY = e.clientY;
+        tapMoved = false;
+      },
+      { passive: true },
+    );
+    r.addEventListener(
+      "pointermove",
+      (e) => {
+        if (
+          Math.abs(e.clientX - tapStartX) > 10 ||
+          Math.abs(e.clientY - tapStartY) > 10
+        )
+          tapMoved = true;
+      },
+      { passive: true },
+    );
+    r.addEventListener("click", (e) => {
+      if (justClosedSheet || tapMoved || longFired) return;
+      if (!$("overlay").hidden) return;
+      if (
+        window.getSelection &&
+        window.getSelection().toString().trim().length > 0
+      )
+        return;
+      if (e.target.closest("button, a, input, select, textarea")) return;
+      const hitWord = e.target.closest("[data-word]");
+      if (hitWord && !(mode === "read" && S.settings.readLookup === false))
+        return;
+      const rect = r.getBoundingClientRect();
+      const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      if (relY >= 0.14 && relY <= 0.86 && relX >= 0.12 && relX <= 0.88) {
+        setReaderChrome(!chromeVisible);
+      } else if (chromeVisible) {
+        setReaderChrome(false);
+      }
+    });
     if (S.settings.layout === "page" && mode !== "listen") {
       r.addEventListener(
         "wheel",
@@ -804,40 +1343,42 @@
       );
     }
     const bottom = el("div", "reader-bottom");
-    const bar = el("div", "progress"),
+    const bar = el("div", "dock-progress"),
       fill = el("i");
     fill.id = "readProgress";
     bar.append(fill);
     bottom.append(bar);
-    const row = el("div", "row");
-    add(
-      row,
-      button("‹", () => turnPage(-1), "icon"),
-    );
-    const middle = el("div");
-    middle.style.textAlign = "center";
+    const row = el("div", "dock-row");
+    const prevBtn = button("‹", () => turnPage(-1), "dock-btn");
+    prevBtn.setAttribute("aria-label", "上一页");
+    const tocBtn = button("目录", toc, "dock-btn");
+    add(row, prevBtn, tocBtn);
+    const middle = el("div", "dock-center");
     const info = el("small");
     info.id = "progressText";
     middle.append(info);
     if (mode === "listen") {
-      const label = button(
+      const listenBtn = button(
         S.settings.listenMode === "alternating" ? "英 / 中交替 ▾" : "全英文 ▾",
         listenSettings,
         "listen-label",
       );
-      middle.append(el("br"), label);
+      middle.append(listenBtn);
     }
     row.append(middle);
     if (mode === "listen") {
-      const play = button("▶ 播放", toggleListen, "primary");
+      const play = button("▶ 播放", toggleListen, "dock-btn dock-primary");
       play.id = "playButton";
-      row.append(play);
+      const aaBtn = button("Aa", appearance, "dock-btn");
+      aaBtn.setAttribute("aria-label", "排版与纸色");
+      add(row, play, aaBtn);
     } else {
-      const auto = button("自动翻页", toggleAuto, "pill");
-      auto.id = "autoButton";
-      row.append(auto);
+      const aaBtn = button("Aa 排版", appearance, "dock-btn dock-primary");
+      row.append(aaBtn);
     }
-    row.append(button("›", () => turnPage(1), "icon"));
+    const nextBtn = button("›", () => turnPage(1), "dock-btn");
+    nextBtn.setAttribute("aria-label", "下一页");
+    row.append(nextBtn);
     bottom.append(row);
     $("main").append(bottom);
     requestAnimationFrame(() => {
@@ -1018,7 +1559,13 @@
         }
       } else turnPage(1, true);
     }, seconds * 1000);
-    $("autoButton").textContent = "暂停 · " + seconds + "s";
+    const ab = $("autoButton");
+    if (ab) {
+      ab.classList.add("active");
+      const labelNode = ab.querySelector("span:last-child");
+      if (labelNode) labelNode.textContent = "暂停 · " + seconds + "s";
+      else ab.textContent = "暂停 · " + seconds + "s";
+    }
     toast("自动翻页已开启；触摸正文或打开工具会暂停");
   }
   function toc() {
@@ -1118,7 +1665,7 @@
         ),
       );
       save();
-      toast("已把这一页折好");
+      toast("已添加书签");
     } else toast("这里已有书签");
   }
   function uid() {
@@ -2792,12 +3339,202 @@
         ),
       );
   }
+  function themeSwatchStrip(onSelect) {
+    const grid = el("div", "theme-swatches");
+    const buttons = [];
+    function syncActive() {
+      const current = activeTheme().id;
+      buttons.forEach(([id, btn]) => {
+        const isCurrent = id === current;
+        btn.classList.toggle("active", isCurrent);
+        btn.setAttribute("aria-pressed", String(isCurrent));
+      });
+    }
+    THEME_ORDER.forEach((id) => {
+      const t = THEMES[id];
+      const btn = el("button", "theme-swatch");
+      btn.type = "button";
+      btn.dataset.themeChoice = id;
+      const chip = el("span", "swatch-chip", "Aa");
+      chip.style.background = t.bg;
+      chip.style.color = t.text;
+      btn.append(chip, el("span", "swatch-label", t.name));
+      btn.onclick = () => {
+        applyTheme(id);
+        syncActive();
+        if (onSelect) onSelect(id);
+      };
+      buttons.push([id, btn]);
+      grid.append(btn);
+    });
+    syncActive();
+    return grid;
+  }
+  function segmentedControl(options, currentValue, onChange) {
+    const wrap = el("div", "segmented");
+    wrap.setAttribute("role", "group");
+    const items = [];
+    function pickClosest(val) {
+      let bestIdx = 0,
+        bestDiff = Infinity;
+      options.forEach(([v], idx) => {
+        const diff = Math.abs(Number(v) - Number(val));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestIdx = idx;
+        }
+      });
+      return bestIdx;
+    }
+    let activeIdx = pickClosest(currentValue);
+    function sync() {
+      items.forEach((btn, idx) => {
+        const isCurrent = idx === activeIdx;
+        btn.classList.toggle("active", isCurrent);
+        btn.setAttribute("aria-pressed", String(isCurrent));
+      });
+    }
+    options.forEach(([val, text], idx) => {
+      const btn = el("button", "", text);
+      btn.type = "button";
+      btn.dataset.value = String(val);
+      btn.onclick = () => {
+        activeIdx = idx;
+        sync();
+        onChange(val);
+      };
+      items.push(btn);
+      wrap.append(btn);
+    });
+    sync();
+    return wrap;
+  }
   function appearance() {
-    const n = showSheet("阅读排版与外观");
+    const n = showSheet("排版与外观");
     appearanceControls(n);
   }
   function appearanceControls(n) {
-    n.append(
+    // 1. 纸色：4 个带选中描边的色块
+    const themeSec = el("div", "sheet-section");
+    const themeHead = el("div", "sheet-section-head");
+    const themeValue = el("strong", "", activeTheme().name);
+    add(themeHead, el("span", "", "纸色主题"), themeValue);
+    add(
+      themeSec,
+      themeHead,
+      themeSwatchStrip((id) => {
+        themeValue.textContent = (THEMES[id] || THEMES.cream).name;
+      }),
+    );
+    n.append(themeSec);
+
+    // 2. 字号：分段控制器（Segmented Control）
+    const sizeSec = el("div", "sheet-section");
+    const sizeHead = el("div", "sheet-section-head");
+    const sizeValue = el("strong", "", S.settings.fontSize + "px");
+    add(sizeHead, el("span", "", "字号"), sizeValue);
+    add(
+      sizeSec,
+      sizeHead,
+      segmentedControl(
+        [
+          [17, "小"],
+          [19, "标准"],
+          [21, "适中"],
+          [24, "大"],
+          [28, "特大"],
+        ],
+        S.settings.fontSize,
+        (v) => {
+          S.settings.fontSize = Number(v);
+          sizeValue.textContent = S.settings.fontSize + "px";
+          style();
+          save();
+        },
+      ),
+    );
+    n.append(sizeSec);
+
+    // 3. 行距：分段控制器（Segmented Control）
+    const lhSec = el("div", "sheet-section");
+    const lhHead = el("div", "sheet-section-head");
+    const lhValue = el("strong", "", Number(S.settings.lineHeight).toFixed(1));
+    add(lhHead, el("span", "", "行距"), lhValue);
+    add(
+      lhSec,
+      lhHead,
+      segmentedControl(
+        [
+          [1.5, "紧凑"],
+          [1.7, "适中"],
+          [1.9, "舒展"],
+          [2.2, "宽松"],
+        ],
+        S.settings.lineHeight,
+        (v) => {
+          S.settings.lineHeight = Number(v);
+          lhValue.textContent = Number(v).toFixed(1);
+          style();
+          save();
+        },
+      ),
+    );
+    n.append(lhSec);
+
+    // 4. 目录 / 朗读 / 自动翻页快捷入口（阅读中显示）
+    if (view === "reader" && book()) {
+      const quick = el("div", "sheet-quick-actions");
+      const tocQuick = el("button", "sheet-quick-btn");
+      tocQuick.type = "button";
+      add(tocQuick, el("span", "sheet-quick-icon", "☰"), el("span", "", "目录"));
+      tocQuick.onclick = () => toc();
+
+      const listenQuick = el("button", "sheet-quick-btn");
+      listenQuick.type = "button";
+      if (mode === "listen" && speech.playing)
+        listenQuick.classList.add("active");
+      add(
+        listenQuick,
+        el("span", "sheet-quick-icon", speech.playing ? "Ⅱ" : "▶"),
+        el("span", "", speech.playing ? "暂停朗读" : "朗读"),
+      );
+      listenQuick.onclick = () => {
+        closeSheet();
+        if (mode !== "listen") {
+          remember();
+          pause();
+          mode = "listen";
+          translationVisible.clear();
+          chromeVisible = true;
+          render();
+          startListen();
+        } else {
+          toggleListen();
+        }
+      };
+
+      const autoQuick = el("button", "sheet-quick-btn");
+      autoQuick.type = "button";
+      autoQuick.id = "autoButton";
+      if (autoTimer) autoQuick.classList.add("active");
+      add(
+        autoQuick,
+        el("span", "sheet-quick-icon", "⇵"),
+        el("span", "", autoTimer ? "暂停翻页" : "自动翻页"),
+      );
+      autoQuick.onclick = () => {
+        closeSheet();
+        toggleAuto();
+      };
+
+      add(quick, tocQuick, listenQuick, autoQuick);
+      n.append(quick);
+    }
+
+    // 5. 更多高级排版选项（折叠收起，保持主抽屉清爽）
+    const advanced = el("details", "more");
+    advanced.append(el("summary", "", "更多排版与翻页选项"));
+    advanced.append(
       label(
         "阅读字体",
         select(
@@ -2816,11 +3553,9 @@
       ),
     );
     [
-      ["fontSize", "字号", 15, 34, 1, "px"],
-      ["lineHeight", "行间距", 1.3, 2.6, 0.1, ""],
       ["paragraphSpacing", "段落间距", 0.5, 3, 0.1, "em"],
       ["margin", "页边距", 12, 64, 2, "px"],
-      ["popoverOpacity", "弹窗不透明度（查词/翻译浮窗）", 65, 100, 1, "%"],
+      ["popoverOpacity", "浮窗不透明度", 65, 100, 1, "%"],
     ].forEach(([key, t, min, max, step, unit]) => {
       const x = input(S.settings[key], "range");
       x.min = min;
@@ -2831,71 +3566,12 @@
         S.settings[key] = Number(x.value);
         l.firstChild.textContent = t + " · " + x.value + unit;
         style();
+        positionPopover();
         save();
       };
-      n.append(l);
+      advanced.append(l);
     });
-    const colors = el("div", "row wrap");
-    [
-      ["#F7F4EB", "暖纸"],
-      ["#f0f3e8", "苔绿"],
-      ["#ffffff", "素白"],
-      ["#e8edf1", "雾蓝"],
-    ].forEach(([c, t]) => {
-      const b = button(
-        t,
-        () => {
-          S.settings.background = c;
-          S.settings.theme = "cream";
-          style();
-          save();
-        },
-        "pill",
-      );
-      b.style.border = "1px solid " + c;
-      colors.append(b);
-    });
-    colors.append(
-      button(
-        "深夜",
-        () => {
-          S.settings.theme = "dark";
-          style();
-          save();
-        },
-        "pill",
-      ),
-    );
-    n.append(label("纸张颜色", colors));
-    const custom = input(S.settings.background, "color");
-    custom.oninput = () => {
-      S.settings.background = custom.value;
-      S.settings.theme = "cream";
-      style();
-      save();
-    };
-    n.append(label("自定背景", custom));
-    const color = input(S.settings.textColor, "color");
-    color.oninput = () => {
-      S.settings.textColor = color.value;
-      style();
-      save();
-    };
-    n.append(label("原文字色（浅色模式）", color));
-    for (const [key, title] of [
-      ["darkBackground", "深色模式背景"],
-      ["darkTextColor", "深色模式文字"],
-    ]) {
-      const field = input(S.settings[key], "color");
-      field.oninput = () => {
-        S.settings[key] = field.value;
-        S.settings.theme = "dark";
-        style();
-        save();
-      };
-      n.append(label(title, field));
-    }
-    n.append(
+    advanced.append(
       label(
         "阅读方式",
         select(
@@ -2925,18 +3601,12 @@
       seconds.value = S.settings.autoSeconds;
       save();
     };
-    n.append(label("自动翻页间隔（秒）", seconds));
-    n.append(
-      el(
-        "p",
-        "notice",
-        "自动翻页按可视区域逐屏前进；触摸正文、查词、打开工具或离开应用即暂停。",
-      ),
-    );
+    advanced.append(label("自动翻页间隔（秒）", seconds));
+    n.append(advanced);
   }
   function collections() {
     const head = el("div", "section-head");
-    head.append(el("h2", "", "拾光 · 收藏与笔记"));
+    head.append(el("h2", "", "收藏与笔记"));
     $("main").append(head);
     const tabs = el("div", "tabs");
     [
@@ -3601,8 +4271,9 @@
       el(
         "p",
         "muted card-intro",
-        "字体、颜色与翻页集中调整；各模式的高亮可分别开关。",
+        "四套低眩光纸色主题实时切换，排版与翻页集中调整。",
       ),
+      themeSwatchStrip(),
       button("字体、颜色与翻页设置", appearance, "primary"),
     );
     toggleRow(
