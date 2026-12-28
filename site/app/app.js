@@ -99,6 +99,30 @@
   let shelfMode = "desk";
   let deskIndex = 0;
   let deskUserPicked = false;
+  let pendingChapterSlide = null;
+  const CHAPTER_MODE_LABELS = {
+    seamless: "无缝衔接",
+    pull: "上拉切章",
+    manual: "手动换章",
+  };
+  function currentChapterMode() {
+    const m = S.settings.chapterMode;
+    return m === "pull" || m === "manual" ? m : "seamless";
+  }
+  function findCurrentSentenceEl() {
+    const b = book();
+    const ch = b ? b.position.chapter : 0;
+    return (
+      document.querySelector(
+        '.sentence[data-chapter="' +
+          ch +
+          '"][data-index="' +
+          currentSentence +
+          '"]',
+      ) ||
+      document.querySelector('.sentence[data-index="' + currentSentence + '"]')
+    );
+  }
   function setReaderChrome(visible) {
     chromeVisible = !!visible;
     document.body.classList.toggle(
@@ -178,9 +202,7 @@
   }
   function showAnchored(anchor) {
     const n = showSheet("");
-    popupAnchor =
-      anchor ||
-      document.querySelector('.sentence[data-index="' + currentSentence + '"]');
+    popupAnchor = anchor || findCurrentSentenceEl();
     if (!popupAnchor) return n;
     $("overlay").classList.add("anchored");
     $("sheet").setAttribute("aria-modal", "false");
@@ -308,6 +330,13 @@
     const c = chapter();
     return c ? C.paragraphs(c.text).flatMap(C.sentences) : [];
   }
+  function activeChapterScroll(r, b) {
+    if (!r || !b) return 0;
+    const sec = r.querySelector(
+      '.chapter-section[data-chapter-index="' + b.position.chapter + '"]',
+    );
+    return sec ? Math.max(0, Math.round(r.scrollTop - sec.offsetTop)) : r.scrollTop;
+  }
   function position() {
     const b = book();
     return b
@@ -318,7 +347,7 @@
           chapterTitle: chapter().title,
           sentence: currentSentence,
           scroll: $("reading")
-            ? $("reading").scrollTop
+            ? activeChapterScroll($("reading"), b)
             : b.position.scroll || 0,
         }
       : {};
@@ -327,7 +356,7 @@
     const b = book(),
       r = $("reading");
     if (b && view === "reader" && r) {
-      b.position.scroll = r.scrollTop;
+      b.position.scroll = activeChapterScroll(r, b);
       b.position.sentence = currentSentence;
       save();
     }
@@ -546,6 +575,7 @@
     render();
   }
   function render() {
+    clearTimeout(scrollTimer);
     queuedPairs.clear();
     pairQueue.length = 0;
     pairTranslationsActive = 0;
@@ -1141,118 +1171,397 @@
     const r = el("article", "reading");
     r.id = "reading";
     r.setAttribute("aria-label", "英文原文");
-    r.append(el("h2", "chapter-heading", chapter().title));
-    let si = 0;
-    const learningBlocks = [];
-    C.paragraphs(chapter().text).forEach((p, pi) => {
-      const para = el("p", "para"),
-        sentences = C.sentences(p),
-        pairs = [];
-      sentences.forEach((text, sentenceIndex) => {
-        const span = el("span", "sentence");
-        span.dataset.index = si;
-        span.dataset.text = text;
-        const b = book();
-        const sentMark =
-          b &&
-          S.favorites.find(
-            (f) =>
-              f.type === "sentence" &&
-              f.bookId === b.id &&
-              f.chapter === b.position.chapter &&
-              f.text === text &&
-              f.markStyle,
-          );
-        if (sentMark) {
-          span.classList.add("sentence-marked", "mark-" + sentMark.markStyle);
-          span.style.setProperty("--mark", sentMark.markColor || "#87915d");
-        }
-        tokenize(span, text);
-        span.append(document.createTextNode(" "));
-        bindSentence(span, si, text);
-        si++;
-        if (mode === "learn") {
-          const pair = el("span", "sentence-pair");
-          pair.append(
-            span,
-            button(
-              "译",
-              () => requestPairTranslation(pair),
-              "sentence-translate",
-            ),
-          );
-          para.append(pair);
-          pairs.push(pair);
-          learningBlocks.push({
-            para: pair,
-            text,
-            index: Number(span.dataset.index),
-          });
-        } else para.append(span);
-      });
-      if (mode === "learn") {
-        const translateButton = button(
-          "逐句翻译",
-          () => translatePairs(pairs),
-          "translate-toggle",
-        );
-        para.append(translateButton);
-        if (S.settings.translationMode === "cached")
-          for (const pair of pairs) {
-            const span = pair.querySelector(".sentence"),
-              value = getCachedTranslation(
-                translationCacheKey(span.dataset.text),
-              );
-            if (value) pair.append(el("span", "translation", value));
-          }
-      }
-      r.append(para);
-    });
-    if (!si) r.append(el("p", "muted", "本章节没有可读文本"));
-    $("main").append(r);
-    // Learning mode renders aligned source/translation pairs at sentence granularity.
+    if (pendingChapterSlide) {
+      r.classList.add(
+        pendingChapterSlide === "prev"
+          ? "chapter-slide-prev"
+          : "chapter-slide-next",
+      );
+      pendingChapterSlide = null;
+    }
+    const chMode = currentChapterMode();
+    const isScrollLayout = S.settings.layout !== "page";
+    const loadedChapters = [];
+    let lastLoadedChapter = b.position.chapter;
+    let appendingChapter = false;
+
+    const footerEl = el("div", "chapter-footer");
+
     if (
       mode === "learn" &&
       S.settings.translationMode === "auto" &&
       typeof IntersectionObserver !== "undefined"
     ) {
-      const observer = new IntersectionObserver(
+      readingObserver = new IntersectionObserver(
         (entries) => {
           for (const entry of entries)
             if (entry.isIntersecting) {
-              observer.unobserve(entry.target);
+              readingObserver.unobserve(entry.target);
               requestPairTranslation(entry.target);
             }
-          if (!r.isConnected) observer.disconnect();
+          if (!r.isConnected) readingObserver.disconnect();
         },
         { root: null, rootMargin: "150px" },
       );
-      readingObserver = observer;
-      learningBlocks.forEach((item) => {
-        if (!item.para.querySelector(".translation"))
-          observer.observe(item.para);
-      });
-      learningBlocks.slice(0, 5).forEach((item) => {
-        requestPairTranslation(item.para);
-      });
     }
-    r.addEventListener("scroll", () => {
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        b.position.scroll = r.scrollTop;
-        b.position.fraction =
-          r.scrollTop / Math.max(1, r.scrollHeight - r.clientHeight);
-        const visible = Array.from(r.querySelectorAll(".sentence")).find(
+
+    function renderChapterSection(chIndex, isAppended) {
+      const chData = b.chapters[chIndex];
+      if (!chData) return null;
+      const section = el(
+        "section",
+        "chapter-section" + (isAppended ? " chapter-appended" : ""),
+      );
+      section.dataset.chapterIndex = String(chIndex);
+      if (isAppended) {
+        section.append(
+          el("div", "chapter-divider", "第 " + (chIndex + 1) + " 章"),
+        );
+      }
+      section.append(el("h2", "chapter-heading", chData.title));
+      let si = 0;
+      const learningBlocks = [];
+      C.paragraphs(chData.text).forEach((p) => {
+        const para = el("p", "para"),
+          sentences = C.sentences(p),
+          pairs = [];
+        sentences.forEach((text) => {
+          const span = el("span", "sentence");
+          span.dataset.chapter = String(chIndex);
+          span.dataset.index = si;
+          span.dataset.text = text;
+          const sentMark = S.favorites.find(
+            (f) =>
+              f.type === "sentence" &&
+              f.bookId === b.id &&
+              f.chapter === chIndex &&
+              f.text === text &&
+              f.markStyle,
+          );
+          if (sentMark) {
+            span.classList.add(
+              "sentence-marked",
+              "mark-" + sentMark.markStyle,
+            );
+            span.style.setProperty("--mark", sentMark.markColor || "#87915d");
+          }
+          tokenize(span, text);
+          span.append(document.createTextNode(" "));
+          bindSentence(span, si, text, chIndex);
+          si++;
+          if (mode === "learn") {
+            const pair = el("span", "sentence-pair");
+            pair.append(
+              span,
+              button(
+                "译",
+                () => requestPairTranslation(pair),
+                "sentence-translate",
+              ),
+            );
+            para.append(pair);
+            pairs.push(pair);
+            learningBlocks.push({
+              para: pair,
+              text,
+              index: Number(span.dataset.index),
+            });
+          } else para.append(span);
+        });
+        if (mode === "learn") {
+          const translateButton = button(
+            "逐句翻译",
+            () => translatePairs(pairs),
+            "translate-toggle",
+          );
+          para.append(translateButton);
+          if (S.settings.translationMode === "cached")
+            for (const pair of pairs) {
+              const span = pair.querySelector(".sentence"),
+                value = getCachedTranslation(
+                  translationCacheKey(span.dataset.text),
+                );
+              if (value) pair.append(el("span", "translation", value));
+            }
+        }
+        section.append(para);
+      });
+      if (!si) section.append(el("p", "muted", "本章节没有可读文本"));
+      if (footerEl.isConnected) r.insertBefore(section, footerEl);
+      else r.append(section);
+      loadedChapters.push({ index: chIndex, el: section });
+      if (readingObserver && learningBlocks.length) {
+        learningBlocks.forEach((item) => {
+          if (!item.para.querySelector(".translation"))
+            readingObserver.observe(item.para);
+        });
+        if (!isAppended) {
+          learningBlocks.slice(0, 5).forEach((item) => {
+            requestPairTranslation(item.para);
+          });
+        }
+      }
+      return section;
+    }
+
+    function refreshChapterFooter() {
+      footerEl.replaceChildren();
+      const hasNext = lastLoadedChapter + 1 < b.chapters.length;
+      const nextCh = hasNext ? b.chapters[lastLoadedChapter + 1] : null;
+      if (!hasNext) {
+        const navRow = el("div", "chapter-end-nav");
+        if (b.position.chapter > 0) {
+          navRow.append(
+            button(
+              "‹ 上一章",
+              () => changeChapter(b.position.chapter - 1, "prev"),
+              "secondary",
+            ),
+          );
+        } else {
+          navRow.append(el("span"));
+        }
+        navRow.append(el("span", "chapter-end-label", "— 全书完 —"));
+        navRow.append(el("span"));
+        footerEl.append(navRow);
+        return;
+      }
+      if (chMode === "seamless" && isScrollLayout) {
+        const btn = button(
+          "↓ 继续下滑衔接下一章",
+          () => appendNextChapter(true),
+          "chapter-footer-hint",
+        );
+        footerEl.append(
+          btn,
+          el("span", "chapter-footer-sub", nextCh.title),
+        );
+      } else if (chMode === "pull" && isScrollLayout) {
+        const btn = button(
+          "↑ 上拉进入下一章",
+          () => changeChapter(b.position.chapter + 1, "next"),
+          "chapter-footer-hint",
+        );
+        btn.id = "pullNextHint";
+        footerEl.append(
+          btn,
+          el("span", "chapter-footer-sub", nextCh.title),
+        );
+      } else {
+        const navRow = el("div", "chapter-end-nav");
+        const prevChBtn = button(
+          "‹ 上一章",
+          () => changeChapter(b.position.chapter - 1, "prev"),
+          "secondary",
+        );
+        prevChBtn.disabled = b.position.chapter <= 0;
+        const nextChBtn = button(
+          "下一章 ›",
+          () => changeChapter(b.position.chapter + 1, "next"),
+          "primary",
+        );
+        add(
+          navRow,
+          prevChBtn,
+          el("span", "chapter-end-label", nextCh.title),
+          nextChBtn,
+        );
+        footerEl.append(navRow);
+      }
+    }
+
+    function appendNextChapter(scrollIntoView) {
+      if (
+        appendingChapter ||
+        chMode !== "seamless" ||
+        !isScrollLayout ||
+        lastLoadedChapter + 1 >= b.chapters.length
+      )
+        return false;
+      appendingChapter = true;
+      lastLoadedChapter++;
+      const appended = renderChapterSection(lastLoadedChapter, true);
+      refreshChapterFooter();
+      // Keep DOM memory bounded on long continuous reading sessions without scroll jump.
+      while (loadedChapters.length > 5) {
+        const oldest = loadedChapters[0];
+        if (
+          oldest &&
+          oldest.el.offsetTop + oldest.el.offsetHeight < r.scrollTop - 200
+        ) {
+          const dropHeight = oldest.el.offsetHeight + 44;
+          oldest.el.remove();
+          loadedChapters.shift();
+          r.scrollTop = Math.max(0, r.scrollTop - dropHeight);
+        } else {
+          break;
+        }
+      }
+      if (scrollIntoView && appended) {
+        appended.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      appendingChapter = false;
+      return true;
+    }
+
+    renderChapterSection(b.position.chapter, false);
+    r.append(footerEl);
+    refreshChapterFooter();
+    $("main").append(r);
+
+    function syncActiveChapterFromScroll() {
+      if (!r.isConnected) return;
+      const probeY = r.scrollTop + Math.min(120, r.clientHeight * 0.25);
+      let active = loadedChapters[0];
+      for (const item of loadedChapters) {
+        if (item.el.offsetTop <= probeY) active = item;
+      }
+      if (active) {
+        const prevCh = b.position.chapter;
+        b.position.chapter = active.index;
+        const secScroll = Math.max(0, r.scrollTop - active.el.offsetTop);
+        b.position.scroll = Math.round(secScroll);
+        b.position.fraction = Math.max(
+          0,
+          Math.min(
+            1,
+            secScroll / Math.max(1, active.el.offsetHeight - r.clientHeight),
+          ),
+        );
+        const visible = Array.from(
+          active.el.querySelectorAll(".sentence"),
+        ).find(
           (n) =>
             n.getBoundingClientRect().bottom >
             r.getBoundingClientRect().top + 20,
         );
         if (visible && !speech.playing)
           currentSentence = Number(visible.dataset.index);
-        remember();
-        updateProgress();
-      }, 150);
+        if (prevCh !== active.index && chMode !== "seamless") {
+          refreshChapterFooter();
+        }
+      } else {
+        b.position.scroll = r.scrollTop;
+        b.position.fraction =
+          r.scrollTop / Math.max(1, r.scrollHeight - r.clientHeight);
+      }
+      remember();
+      updateProgress();
+    }
+
+    r.addEventListener("scroll", () => {
+      if (
+        chMode === "seamless" &&
+        isScrollLayout &&
+        r.scrollTop > 0 &&
+        r.scrollTop + r.clientHeight >= r.scrollHeight - 280
+      ) {
+        appendNextChapter(false);
+      }
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(syncActiveChapterFromScroll, 120);
     });
+
+    // Short-chapter seamless swipe-up & Pull-to-next-chapter gesture
+    if (isScrollLayout && (chMode === "seamless" || chMode === "pull")) {
+      let edgeStartY = 0,
+        edgeAtBottom = false,
+        edgePullDy = 0,
+        wheelCarry = 0,
+        wheelTimer = null;
+      r.addEventListener(
+        "touchstart",
+        (e) => {
+          if (e.touches.length !== 1) return;
+          edgeStartY = e.touches[0].clientY;
+          edgeAtBottom =
+            r.scrollTop + r.clientHeight >= r.scrollHeight - 12;
+          edgePullDy = 0;
+        },
+        { passive: true },
+      );
+      r.addEventListener(
+        "touchmove",
+        (e) => {
+          if (!edgeAtBottom || e.touches.length !== 1) return;
+          const dy = edgeStartY - e.touches[0].clientY;
+          if (dy <= 0) {
+            edgePullDy = 0;
+            footerEl.style.transform = "";
+            const hint = $("pullNextHint");
+            if (hint) {
+              hint.classList.remove("ready");
+              hint.textContent = "↑ 上拉进入下一章";
+            }
+            return;
+          }
+          edgePullDy = dy;
+          if (chMode === "pull" && b.position.chapter + 1 < b.chapters.length) {
+            footerEl.style.transform =
+              "translateY(" + -Math.min(24, Math.round(dy * 0.28)) + "px)";
+            const hint = $("pullNextHint");
+            if (hint) {
+              const ready = dy >= 64;
+              hint.classList.toggle("ready", ready);
+              hint.textContent = ready
+                ? "松手进入下一章"
+                : "↑ 继续上拉进入下一章";
+            }
+          }
+        },
+        { passive: true },
+      );
+      r.addEventListener(
+        "touchend",
+        () => {
+          footerEl.style.transform = "";
+          const hint = $("pullNextHint");
+          if (hint) {
+            hint.classList.remove("ready");
+            hint.textContent = "↑ 上拉进入下一章";
+          }
+          if (!edgeAtBottom) return;
+          if (chMode === "seamless" && edgePullDy > 36) {
+            appendNextChapter(false);
+          } else if (
+            chMode === "pull" &&
+            edgePullDy >= 64 &&
+            b.position.chapter + 1 < b.chapters.length
+          ) {
+            changeChapter(b.position.chapter + 1, "next");
+          }
+          edgeAtBottom = false;
+          edgePullDy = 0;
+        },
+        { passive: true },
+      );
+      r.addEventListener(
+        "wheel",
+        (e) => {
+          if (e.deltaY <= 0) return;
+          const atBottom =
+            r.scrollTop + r.clientHeight >= r.scrollHeight - 16;
+          if (!atBottom) return;
+          if (chMode === "seamless") {
+            appendNextChapter(false);
+          } else if (
+            chMode === "pull" &&
+            b.position.chapter + 1 < b.chapters.length
+          ) {
+            wheelCarry += e.deltaY;
+            clearTimeout(wheelTimer);
+            wheelTimer = setTimeout(() => {
+              wheelCarry = 0;
+            }, 450);
+            if (wheelCarry >= 120) {
+              wheelCarry = 0;
+              changeChapter(b.position.chapter + 1, "next");
+            }
+          }
+        },
+        { passive: true },
+      );
+    }
     ["pointerdown", "wheel", "keydown"].forEach((t) =>
       r.addEventListener(t, interaction, { passive: true }),
     );
@@ -1433,9 +1742,14 @@
     }
     if (pos < text.length) words(text.slice(pos), pos);
   }
-  function bindSentence(n, index, text) {
+  function bindSentence(n, index, text, chapterIdx) {
     let startX = 0,
       startY = 0;
+    function syncChapter() {
+      const b = book();
+      if (b && typeof chapterIdx === "number") b.position.chapter = chapterIdx;
+      currentSentence = index;
+    }
     // Long-press anywhere in a sentence opens its action menu; tap a word to look it up.
     n.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 && e.pointerType === "mouse") return;
@@ -1445,7 +1759,7 @@
       clearTimeout(longTimer);
       longTimer = setTimeout(() => {
         longFired = true;
-        currentSentence = index;
+        syncChapter();
         sentenceActions(text);
       }, 550);
     });
@@ -1462,7 +1776,7 @@
     n.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       if (!longFired) {
-        currentSentence = index;
+        syncChapter();
         sentenceActions(text);
         longFired = true;
       }
@@ -1473,7 +1787,7 @@
         return;
       }
       const w = e.target.closest("[data-word]");
-      currentSentence = index;
+      syncChapter();
       if (w) {
         if (mode === "read" && S.settings.readLookup === false) return;
         lookup(w.dataset.word, text, w);
@@ -1511,14 +1825,16 @@
     }
     if (A && typeof A.cleanMemory === "function") A.cleanMemory();
   }
-  function changeChapter(index) {
+  function changeChapter(index, direction) {
     const b = book();
     if (index < 0 || index >= b.chapters.length) {
       toast(index < 0 ? "已经是开篇" : "已到全书末尾");
       return false;
     }
+    pendingChapterSlide =
+      direction || (index > b.position.chapter ? "next" : "prev");
     pause();
-    b.position = { chapter: index, scroll: 0, sentence: 0 };
+    b.position = { chapter: index, scroll: 0, sentence: 0, fraction: 0 };
     currentSentence = 0;
     translationVisible.clear();
     pruneChapterMemory();
@@ -1636,7 +1952,7 @@
     r.querySelectorAll(".sentence.current").forEach((n) =>
       n.classList.remove("current"),
     );
-    const n = r.querySelector('[data-index="' + currentSentence + '"]');
+    const n = findCurrentSentenceEl();
     if (n) {
       if (mode === "listen") n.classList.add("current");
       if (scroll) n.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -2696,9 +3012,7 @@
       if (color) rec.markColor = color;
     }
     save();
-    const span = document.querySelector(
-      '.sentence[data-index="' + currentSentence + '"]',
-    );
+    const span = findCurrentSentenceEl();
     if (span) {
       span.classList.remove("mark-underline", "mark-background", "mark-wavy");
       span.classList.add("sentence-marked", "mark-" + rec.markStyle);
@@ -2718,9 +3032,7 @@
         S.favorites = S.favorites.filter((f) => f.id !== rec.id);
       }
       save();
-      const span = document.querySelector(
-        '.sentence[data-index="' + currentSentence + '"]',
-      );
+      const span = findCurrentSentenceEl();
       if (span) {
         span.classList.remove(
           "sentence-marked",
@@ -2806,9 +3118,7 @@
   function sentenceActions(text) {
     stopSpeech();
     selected = { type: "sentence", text, context: text, position: position() };
-    const target = document.querySelector(
-      '.sentence[data-index="' + currentSentence + '"]',
-    );
+    const target = findCurrentSentenceEl();
     const n = showAnchored(target);
     const container = el("div", "sentence-translate-popup");
     const head = el("div", "sentence-popup-head");
@@ -3375,6 +3685,8 @@
     wrap.setAttribute("role", "group");
     const items = [];
     function pickClosest(val) {
+      const exactIdx = options.findIndex(([v]) => v === val);
+      if (exactIdx >= 0) return exactIdx;
       let bestIdx = 0,
         bestDiff = Infinity;
       options.forEach(([v], idx) => {
@@ -3480,6 +3792,39 @@
       ),
     );
     n.append(lhSec);
+
+    // 3.5 换章模式：分段控制器（无缝衔接 / 上拉切章 / 手动换章）
+    const chModeSec = el("div", "sheet-section");
+    const chModeHead = el("div", "sheet-section-head");
+    const chModeVal = el(
+      "strong",
+      "",
+      CHAPTER_MODE_LABELS[currentChapterMode()],
+    );
+    add(chModeHead, el("span", "", "换章模式"), chModeVal);
+    add(
+      chModeSec,
+      chModeHead,
+      segmentedControl(
+        [
+          ["seamless", "无缝衔接"],
+          ["pull", "上拉切章"],
+          ["manual", "手动换章"],
+        ],
+        currentChapterMode(),
+        (v) => {
+          S.settings.chapterMode = v;
+          chModeVal.textContent = CHAPTER_MODE_LABELS[v] || "无缝衔接";
+          save();
+          if (view === "reader") {
+            remember();
+            render();
+          }
+          toast("换章模式：" + (CHAPTER_MODE_LABELS[v] || v));
+        },
+      ),
+    );
+    n.append(chModeSec);
 
     // 4. 目录 / 朗读 / 自动翻页快捷入口（阅读中显示）
     if (view === "reader" && book()) {
@@ -4265,15 +4610,42 @@
     );
     parent.append(tts);
     const read = el("section", "card settings-reading");
+    const settingsChMode = el("div", "sheet-section");
+    const settingsChModeHead = el("div", "sheet-section-head");
+    const settingsChModeVal = el(
+      "strong",
+      "",
+      CHAPTER_MODE_LABELS[currentChapterMode()],
+    );
+    add(settingsChModeHead, el("span", "", "换章模式"), settingsChModeVal);
+    add(
+      settingsChMode,
+      settingsChModeHead,
+      segmentedControl(
+        [
+          ["seamless", "无缝衔接"],
+          ["pull", "上拉切章"],
+          ["manual", "手动换章"],
+        ],
+        currentChapterMode(),
+        (v) => {
+          S.settings.chapterMode = v;
+          settingsChModeVal.textContent = CHAPTER_MODE_LABELS[v] || "无缝衔接";
+          save();
+          toast("换章模式：" + (CHAPTER_MODE_LABELS[v] || v));
+        },
+      ),
+    );
     add(
       read,
       el("h3", "", "阅读外观"),
       el(
         "p",
         "muted card-intro",
-        "四套低眩光纸色主题实时切换，排版与翻页集中调整。",
+        "四套低眩光纸色主题实时切换，排版与换章方式集中调整。",
       ),
       themeSwatchStrip(),
+      settingsChMode,
       button("字体、颜色与翻页设置", appearance, "primary"),
     );
     toggleRow(

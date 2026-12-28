@@ -1557,7 +1557,6 @@ body.reader.chrome-visible .reader-top {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  scroll-behavior: smooth;
   padding: calc(36px + env(safe-area-inset-top)) 24px
     calc(72px + env(safe-area-inset-bottom));
   user-select: text;
@@ -1570,6 +1569,143 @@ body.reader.chrome-visible .reader-top {
   color: var(--muted);
   margin: 0 0 26px;
   letter-spacing: 0.04em;
+}
+
+/* 章节容器与下滑无缝衔接 / 上拉切章 / 手动换章样式 */
+.chapter-section {
+  position: relative;
+}
+
+.chapter-section.chapter-appended {
+  margin-top: 44px;
+  padding-top: 34px;
+  animation: chapterReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.chapter-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+}
+
+.chapter-divider::before,
+.chapter-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+@keyframes chapterReveal {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reading.chapter-slide-next {
+  animation: chapterSlideNext 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reading.chapter-slide-prev {
+  animation: chapterSlidePrev 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes chapterSlideNext {
+  from {
+    opacity: 0.35;
+    transform: translateY(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes chapterSlidePrev {
+  from {
+    opacity: 0.35;
+    transform: translateY(-22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.chapter-footer {
+  margin: 34px 0 18px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+  text-align: center;
+  font-family: var(--font-sans);
+  transition: transform 0.16s ease;
+}
+
+.chapter-footer-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--soft);
+  border: 1px solid var(--line);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.chapter-footer-hint.ready {
+  background: var(--pill-primary-bg);
+  border-color: var(--accent);
+  color: var(--text);
+  transform: translateY(-2px);
+}
+
+.chapter-footer-sub {
+  display: block;
+  margin-top: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.85;
+}
+
+.chapter-end-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.chapter-end-nav .primary,
+.chapter-end-nav .secondary {
+  padding: 9px 18px;
+  font-size: 12.5px;
+}
+
+.chapter-end-label {
+  font-size: 11.5px;
+  color: var(--muted);
+  flex: 1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .para {
