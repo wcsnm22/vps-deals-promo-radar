@@ -339,12 +339,18 @@
       ["installed", "已安装"],
       ["zh", "译为中文"],
       ["en", "→ English"],
+      ["de", "→ Deutsch"],
+      ["ar", "→ العربية"],
       ["ja", "→ 日本語"],
       ["ko", "→ 한국어"],
       ["vi", "→ Tiếng Việt"],
       ["th", "→ ไทย"],
       ["id", "→ Indonesia"],
+      ["ms", "→ Melayu"],
       ["es", "→ Español"],
+      ["fr", "→ Français"],
+      ["ru", "→ Русский"],
+      ["pt", "→ Português"],
       ["all", "全部"],
     ];
     const bar = node("div", "row wrap dict-filter-bar");
