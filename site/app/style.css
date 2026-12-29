@@ -2710,20 +2710,82 @@ details.card.more > summary {
 /* ==========================================================================
    多语种阅读语言切换 & 可下载离线词典包
    ========================================================================== */
-.lang-pair-grid {
+.lang-pair-bar {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
   margin-top: 8px;
 }
 
-.lang-pair-grid .field {
+.lang-pair-bar .field {
   margin: 0;
 }
 
-.lang-pair-grid select {
+.lang-pair-bar select {
   font-size: 13px;
   padding: 9px 10px;
+}
+
+.lang-swap-btn {
+  height: 38px;
+  min-width: 36px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  border-radius: 10px;
+}
+
+.dict-matched-slot {
+  margin: 10px 0 8px;
+}
+
+.dict-slot-empty {
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--soft);
+  border: 1px dashed var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dict-slot-empty p {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.dict-installed-summary {
+  margin: 6px 0 8px;
+  font-size: 12px;
+}
+
+.dict-footer-row {
+  margin-top: 2px;
+  gap: 8px;
+}
+
+.dict-filter-bar {
+  gap: 6px;
+  margin: 8px 0 12px;
+}
+
+.dict-filter-bar button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.dict-sheet-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 54vh;
+  overflow-y: auto;
+  padding-bottom: 12px;
 }
 
 .dict-packs-wrap {

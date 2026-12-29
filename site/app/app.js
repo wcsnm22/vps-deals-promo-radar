@@ -3064,7 +3064,10 @@
       }, 30000);
     pending.set(id, { cb, timer, kind: "offline" });
     try {
-      if (typeof A.offlineLookupLang === "function")
+      const tgt = S.settings.targetLang || "zh-CN";
+      if (typeof A.offlineLookupPair === "function")
+        A.offlineLookupPair(id, word, lang || S.settings.sourceLang || "auto", tgt);
+      else if (typeof A.offlineLookupLang === "function")
         A.offlineLookupLang(id, word, lang || S.settings.sourceLang || "auto");
       else A.offlineLookup(id, word);
     } catch (_) {
@@ -4498,14 +4501,17 @@
       body.replaceChildren(el("p", "notice", "无法读取本机词典信息。"));
     }
   }
-  function languagePairControls() {
-    const grid = el("div", "lang-pair-grid");
+  function languagePairControls(onChanged) {
+    const row = el("div", "lang-pair-bar");
     const srcSel = select(
       C.SOURCE_LANGUAGES,
       S.settings.sourceLang || "auto",
       (v) => {
         S.settings.sourceLang = v;
         save();
+        if (onChanged) onChanged();
+        if (window.LumaOfflineDictionaries && window.LumaOfflineDictionaries.syncPair)
+          window.LumaOfflineDictionaries.syncPair();
         if (view === "reader") {
           remember();
           render();
@@ -4519,52 +4525,74 @@
       (v) => {
         S.settings.targetLang = v;
         save();
+        if (onChanged) onChanged();
+        if (window.LumaOfflineDictionaries && window.LumaOfflineDictionaries.syncPair)
+          window.LumaOfflineDictionaries.syncPair();
         toast("目标译文语种已切换");
       },
     );
-    grid.append(label("原文语言", srcSel), label("目标译文", tgtSel));
-    return grid;
+    const swapBtn = button(
+      "⇄",
+      () => {
+        const curSrc = S.settings.sourceLang || "auto";
+        const curTgt = S.settings.targetLang || "zh-CN";
+        if (curSrc === "auto") {
+          toast("请先选择具体的原文语种后再互换");
+          return;
+        }
+        S.settings.sourceLang = curTgt;
+        S.settings.targetLang = curSrc;
+        srcSel.value = curTgt;
+        tgtSel.value = curSrc;
+        save();
+        if (onChanged) onChanged();
+        if (window.LumaOfflineDictionaries && window.LumaOfflineDictionaries.syncPair)
+          window.LumaOfflineDictionaries.syncPair();
+        if (view === "reader") {
+          remember();
+          render();
+        }
+        toast("已互换原文与译文语种");
+      },
+      "pill lang-swap-btn",
+    );
+    swapBtn.title = "互换原文与译文语种";
+    swapBtn.setAttribute("aria-label", "互换原文与译文语种");
+    row.append(label("原文语言", srcSel), swapBtn, label("译文语言", tgtSel));
+    return row;
   }
   function settings(parent) {
     const head = el("div", "section-head");
     head.append(el("h2", "", "设置"));
     parent.append(head);
-    const langCard = el("section", "card settings-languages");
-    add(
-      langCard,
-      el("h3", "", "多语种原版书翻译"),
-      el(
-        "p",
-        "muted card-intro",
-        "支持自动识别或指定 20+ 原版书语种（英/日/韩/法/德/西/俄/意/葡/拉丁等）并译为任意目标语言；离线 HY-MT / Qwen 模型与云端 AI 均原生生效。",
-      ),
-      languagePairControls(),
-    );
-    parent.append(langCard);
     const dict = el("section", "card settings-dictionary");
     add(
       dict,
-      el("h3", "", "多语种离线词典"),
+      el("h3", "", "阅读语言与离线词典"),
       el(
         "p",
         "muted card-intro",
-        "内置英汉词典，支持按需选择下载日/韩/法/德/西/俄/意/葡/拉丁离线词典包（中文维基词典 CC BY-SA 4.0），也可导入自定义词库。",
+        "支持 30 语种任意方向互译；选择原文与译文语言后，自动匹配对应离线词典按需下载。",
       ),
+      languagePairControls(),
     );
     if (window.LumaOfflineDictionaries) {
-      window.LumaOfflineDictionaries.mount(dict, { toast });
+      window.LumaOfflineDictionaries.mount(dict, {
+        toast,
+        showSheet,
+        getSourceLang: () => S.settings.sourceLang || "auto",
+        getTargetLang: () => S.settings.targetLang || "zh-CN",
+      });
     }
-    dict.append(
-      button("导入自定义词库", () => native("importDictionary"), "pill"),
-    );
     detailsBlock(
       dict,
-      "说明与更多",
+      "更多词典选项与许可说明",
       el(
         "p",
         "muted",
-        "点词查义会按当前文字语种自动匹配已安装的离线词典，优先展示离线释义；语境 AI 是否随后补充由单独设置决定。所有离线词典均经 SHA-256 校验，永久离线可用。",
+        "支持中/英/日/韩/西等多目标语种离线维基词典（CC BY-SA 4.0），也可导入自定义 CSV/TXT 词库；离线释义优先显示，语境 AI 可在下方独立控制。",
       ),
+      button("导入自定义词库", () => native("importDictionary"), "pill"),
       button("词典版本、署名与许可", dictionaryDetails, "pill"),
       button("导入格式与使用权说明", vocabularyHelp, "pill"),
     );
