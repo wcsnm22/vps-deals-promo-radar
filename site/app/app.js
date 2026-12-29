@@ -1735,16 +1735,21 @@
           ? S.settings.highlightLearn !== false
           : S.settings.highlightListen !== false;
     const marks = highlightsEnabled ? C.matches(text, S.lists, S.settings) : [];
-    const cjkOrKana = /[\u3040-\u30FF\u31F0-\u31FF\u4E00-\u9FFF\u3400-\u4DBF]/;
+    const noSpaceScript =
+      /[\u3040-\u30FF\u31F0-\u31FF\u4E00-\u9FFF\u3400-\u4DBF\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF]/;
     const preferredLang = S.settings.sourceLang || "auto";
     let pos = 0;
     function words(str) {
       if (!str) return;
-      if (cjkOrKana.test(str)) {
-        const segLang =
+      if (noSpaceScript.test(str)) {
+        let segLang =
           preferredLang === "zh-CN" || preferredLang === "zh-TW"
             ? preferredLang
             : "ja";
+        if (/[\u0E00-\u0E7F]/.test(str)) segLang = "th";
+        else if (/[\u0E80-\u0EFF]/.test(str)) segLang = "lo";
+        else if (/[\u1000-\u109F]/.test(str)) segLang = "my";
+        else if (/[\u1780-\u17FF]/.test(str)) segLang = "km";
         const seg = wordSegmenter(segLang);
         if (seg) {
           for (const part of seg.segment(str)) {
@@ -4588,35 +4593,31 @@
       el(
         "p",
         "muted card-intro",
-        "支持中 / 英 / 日 / 韩 / 西自动跟随系统语言或手动切换。",
+        "支持 17 种全球与东南亚常用界面语言，自动跟随系统或手动切换。",
       ),
     );
-    const uiLangStrip = el("div", "ui-lang-strip");
-    const currentUiLang = S.settings.uiLang || "auto";
-    [
-      ["auto", "跟随系统"],
-      ["zh", "中文"],
-      ["en", "English"],
-      ["ja", "日本語"],
-      ["ko", "한국어"],
-      ["es", "Español"],
-    ].forEach(([code, labelText]) => {
-      const btn = button(
-        labelText,
-        () => {
-          S.settings.uiLang = code;
-          if (window.LumaI18n) window.LumaI18n.setLang(code);
-          save();
-          render();
-          toast("界面语言已切换");
-        },
-        "pill" + (currentUiLang === code ? " active" : ""),
-      );
-      btn.setAttribute("data-ui-lang", code);
-      if (code !== "auto") btn.setAttribute("data-i18n-skip", "1");
-      uiLangStrip.append(btn);
-    });
-    uiLangCard.append(uiLangStrip);
+    const uiLangOptions =
+      window.LumaI18n && window.LumaI18n.UI_LANG_OPTIONS
+        ? window.LumaI18n.UI_LANG_OPTIONS
+        : [
+            ["auto", "跟随系统 · Auto"],
+            ["zh", "中文 (简体)"],
+            ["en", "English"],
+          ];
+    const uiLangSelect = select(
+      uiLangOptions,
+      S.settings.uiLang || "auto",
+      (code) => {
+        S.settings.uiLang = code;
+        if (window.LumaI18n) window.LumaI18n.setLang(code);
+        save();
+        render();
+        toast("界面语言已切换");
+      },
+    );
+    uiLangSelect.className = "ui-lang-select";
+    uiLangSelect.setAttribute("data-i18n-skip", "1");
+    uiLangCard.append(label("显示语言", uiLangSelect));
     parent.append(uiLangCard);
     const dict = el("section", "card settings-dictionary");
     add(

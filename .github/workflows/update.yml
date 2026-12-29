@@ -33,6 +33,11 @@ jobs:
                 [ -f "$f" ] && FILES+=("$f")
               done
             fi
+            if [ -d apks/dictionaries ]; then
+              for f in apks/dictionaries/*.sqlite.gz; do
+                [ -f "$f" ] && FILES+=("$f")
+              done
+            fi
             gh release create v0.8.2 "${FILES[@]}" \
               --title "lumeread v0.8.2" \
               --notes "lumeread v0.8.2 正式测试版发布。支持多语种原版书翻译、10 语种离线维基词典按需下载、iOS 源码及离线语音包。" || \

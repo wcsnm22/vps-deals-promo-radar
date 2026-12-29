@@ -341,6 +341,9 @@
       ["en", "→ English"],
       ["ja", "→ 日本語"],
       ["ko", "→ 한국어"],
+      ["vi", "→ Tiếng Việt"],
+      ["th", "→ ไทย"],
+      ["id", "→ Indonesia"],
       ["es", "→ Español"],
       ["all", "全部"],
     ];
