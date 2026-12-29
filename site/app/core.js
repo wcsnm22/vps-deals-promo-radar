@@ -46,6 +46,8 @@
       wordAIAuto: true,
       translationStyle: "faithful",
       translationCustomStyle: "",
+      sourceLang: "auto",
+      targetLang: "zh-CN",
       popoverOpacity: 90,
       loopSentence: false,
       stopAtChapter: false,
@@ -161,6 +163,47 @@
       translationProvider: ["local", "cloud"],
       wordAIProvider: ["local", "cloud", "off"],
       translationStyle: ["faithful", "concise", "literary", "literal"],
+      sourceLang: [
+        "auto",
+        "en",
+        "ja",
+        "ko",
+        "fr",
+        "de",
+        "es",
+        "ru",
+        "it",
+        "pt",
+        "la",
+        "ar",
+        "nl",
+        "pl",
+        "sv",
+        "vi",
+        "th",
+        "id",
+        "tr",
+        "zh-CN",
+        "zh-TW",
+      ],
+      targetLang: [
+        "zh-CN",
+        "zh-TW",
+        "en",
+        "ja",
+        "ko",
+        "fr",
+        "de",
+        "es",
+        "ru",
+        "it",
+        "pt",
+        "ar",
+        "nl",
+        "pl",
+        "vi",
+        "th",
+      ],
     })) {
       if (values.includes(input[k])) s.settings[k] = input[k];
     }
@@ -682,6 +725,93 @@
     }
     return norm;
   }
+  const SOURCE_LANGUAGES = [
+    ["auto", "自动识别 · 推荐"],
+    ["en", "英语 (English)"],
+    ["ja", "日语 (日本語)"],
+    ["ko", "韩语 (한국어)"],
+    ["fr", "法语 (Français)"],
+    ["de", "德语 (Deutsch)"],
+    ["es", "西班牙语 (Español)"],
+    ["ru", "俄语 (Русский)"],
+    ["it", "意大利语 (Italiano)"],
+    ["pt", "葡萄牙语 (Português)"],
+    ["la", "拉丁语 (Latina)"],
+    ["ar", "阿拉伯语 (العربية)"],
+    ["nl", "荷兰语 (Nederlands)"],
+    ["pl", "波兰语 (Polski)"],
+    ["sv", "瑞典语 (Svenska)"],
+    ["vi", "越南语 (Tiếng Việt)"],
+    ["th", "泰语 (ไทย)"],
+    ["id", "印尼语 (Bahasa Indonesia)"],
+    ["tr", "土耳其语 (Türkçe)"],
+    ["zh-CN", "简体中文"],
+    ["zh-TW", "繁体中文"],
+  ];
+  const TARGET_LANGUAGES = [
+    ["zh-CN", "简体中文"],
+    ["zh-TW", "繁体中文"],
+    ["en", "英语 (English)"],
+    ["ja", "日语 (日本語)"],
+    ["ko", "韩语 (한국어)"],
+    ["fr", "法语 (Français)"],
+    ["de", "德语 (Deutsch)"],
+    ["es", "西班牙语 (Español)"],
+    ["ru", "俄语 (Русский)"],
+    ["it", "意大利语 (Italiano)"],
+    ["pt", "葡萄牙语 (Português)"],
+    ["ar", "阿拉伯语 (العربية)"],
+    ["nl", "荷兰语 (Nederlands)"],
+    ["pl", "波兰语 (Polski)"],
+    ["vi", "越南语 (Tiếng Việt)"],
+    ["th", "泰语 (ไทย)"],
+  ];
+  function detectLanguage(text, preferred, contextText) {
+    const s = String(text || "");
+    const ctx = String(contextText || "");
+    if (/[\u3040-\u30FF\u31F0-\u31FF]/.test(s)) return "ja";
+    if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(s)) return "ko";
+    if (/[\u0400-\u052F]/.test(s)) return "ru";
+    if (/[\u0600-\u06FF]/.test(s)) return "ar";
+    if (/[\u0E00-\u0E7F]/.test(s)) return "th";
+    if (/[\u4E00-\u9FFF]/.test(s)) {
+      if (preferred === "ja" || preferred === "ko") return preferred;
+      if (/[\u3040-\u30FF\u31F0-\u31FF]/.test(ctx)) return "ja";
+      if (/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(ctx)) return "ko";
+      return preferred === "zh-TW" ? "zh-TW" : "zh-CN";
+    }
+    if (preferred && preferred !== "auto") return preferred;
+    const sample = s + " " + ctx;
+    if (/[äöüßÄÖÜ]/.test(sample)) return "de";
+    if (/[ñÑ¿¡]/.test(sample)) return "es";
+    if (/[çœæéèêëàâùûôïî]/i.test(sample)) return "fr";
+    return "en";
+  }
+  function ttsLocale(code, accent) {
+    const map = {
+      en: accent === "uk" ? "en-GB" : "en-US",
+      ja: "ja-JP",
+      ko: "ko-KR",
+      fr: "fr-FR",
+      de: "de-DE",
+      es: "es-ES",
+      ru: "ru-RU",
+      it: "it-IT",
+      pt: "pt-PT",
+      la: "la",
+      ar: "ar-SA",
+      nl: "nl-NL",
+      pl: "pl-PL",
+      sv: "sv-SE",
+      vi: "vi-VN",
+      th: "th-TH",
+      id: "id-ID",
+      tr: "tr-TR",
+      "zh-CN": "zh-CN",
+      "zh-TW": "zh-TW",
+    };
+    return map[code] || (accent === "uk" ? "en-GB" : "en-US");
+  }
   const api = {
     state,
     sentences,
@@ -692,6 +822,10 @@
     matches,
     invalidateMatches,
     normalizeBook,
+    SOURCE_LANGUAGES,
+    TARGET_LANGUAGES,
+    detectLanguage,
+    ttsLocale,
   };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.ReaderCore = api;

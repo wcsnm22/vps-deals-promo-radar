@@ -1697,6 +1697,20 @@
     });
     style();
   }
+  const segmenterCache = new Map();
+  function wordSegmenter(lang) {
+    if (typeof Intl === "undefined" || typeof Intl.Segmenter !== "function")
+      return null;
+    const key = lang || "ja";
+    if (!segmenterCache.has(key)) {
+      try {
+        segmenterCache.set(key, new Intl.Segmenter(key, { granularity: "word" }));
+      } catch (_) {
+        segmenterCache.set(key, null);
+      }
+    }
+    return segmenterCache.get(key);
+  }
   function tokenize(parent, text) {
     const highlightsEnabled =
       mode === "read"
@@ -1705,9 +1719,32 @@
           ? S.settings.highlightLearn !== false
           : S.settings.highlightListen !== false;
     const marks = highlightsEnabled ? C.matches(text, S.lists, S.settings) : [];
+    const cjkOrKana = /[\u3040-\u30FF\u31F0-\u31FF\u4E00-\u9FFF\u3400-\u4DBF]/;
+    const preferredLang = S.settings.sourceLang || "auto";
     let pos = 0;
-    function words(str, offset) {
-      const re = /[A-Za-z]+(?:['’\-][A-Za-z]+)*/g;
+    function words(str) {
+      if (!str) return;
+      if (cjkOrKana.test(str)) {
+        const segLang =
+          preferredLang === "zh-CN" || preferredLang === "zh-TW"
+            ? preferredLang
+            : "ja";
+        const seg = wordSegmenter(segLang);
+        if (seg) {
+          for (const part of seg.segment(str)) {
+            if (part.isWordLike && part.segment.trim()) {
+              const w = el("span", "word", part.segment);
+              w.dataset.word = part.segment;
+              parent.append(w);
+            } else {
+              parent.append(document.createTextNode(part.segment));
+            }
+          }
+          return;
+        }
+      }
+      const re =
+        /[\u30A0-\u30FF]+|[\u4E00-\u9FFF\u3400-\u4DBF]+|[\u3040-\u309F]+|[\p{L}\p{M}]+(?:['’\-][\p{L}\p{M}]+)*/gu;
       let last = 0,
         m;
       while ((m = re.exec(str))) {
@@ -1998,6 +2035,8 @@
         translationCustomStyle: String(
           S.settings.translationCustomStyle || "",
         ).slice(0, 400),
+        sourceLang: S.settings.sourceLang || "auto",
+        targetLang: S.settings.targetLang || "zh-CN",
       }),
     );
   }
@@ -2098,6 +2137,10 @@
     return S.translationCache ? S.translationCache[key] || "" : "";
   }
   function translationCacheKey(text) {
+    const src = S.settings.sourceLang || "auto";
+    const tgt = S.settings.targetLang || "zh-CN";
+    const langSuffix =
+      src === "auto" && tgt === "zh-CN" ? "" : "|" + src + ">" + tgt;
     return (
       "t:" +
       text +
@@ -2106,7 +2149,8 @@
       "|" +
       (S.settings.translationStyle || "faithful") +
       "|" +
-      String(S.settings.translationCustomStyle || "").slice(0, 400)
+      String(S.settings.translationCustomStyle || "").slice(0, 400) +
+      langSuffix
     );
   }
   function translation(text, cb, bypassCache) {
@@ -2513,11 +2557,17 @@
     stopSpeech();
     const n = showAnchored(target),
       spot = position();
+    const wordLang = C.detectLanguage(
+      word,
+      S.settings.sourceLang || "auto",
+      text,
+    );
+    const speakLocale = C.ttsLocale(wordLang, S.settings.enAccent);
     selected = { type: "word", text: word, context: text, position: spot };
     const head = el("div", "word-popup-heading");
     head.append(
       el("strong", "", word),
-      button("◖))", () => speakManual(word, "en-US"), "pill word-popup-speak"),
+      button("◖))", () => speakManual(word, speakLocale), "pill word-popup-speak"),
     );
     const meaningActions = el("div", "word-popup-inline-actions");
     const sentenceTranslation = el("div", "word-popup-translation");
@@ -2730,7 +2780,12 @@
     const gen = sheetGeneration,
       baseKey = "d:" + word.toLowerCase() + "|" + text,
       provider = S.settings.wordAIProvider || "local",
-      aiKey = baseKey + "|" + provider;
+      targetLang = S.settings.targetLang || "zh-CN",
+      aiKey =
+        baseKey +
+        "|" +
+        provider +
+        (targetLang === "zh-CN" ? "" : "|" + targetLang);
     let entry = manualEntry(word),
       aiStarted = false,
       phrasesAsked = false;
@@ -2752,7 +2807,11 @@
         meanings.append(el("small", "muted", "词典标签：" + data.usage));
       if (data.sourceType === "wiktionary") {
         meanings.append(
-          el("small", "muted", "中文维基词典 · 离线 · CC BY-SA 4.0"),
+          el(
+            "small",
+            "muted",
+            (data.dictionaryName || "中文维基词典") + " · 离线 · CC BY-SA 4.0",
+          ),
         );
         meanings.append(
           button("来源与许可", dictionaryDetails, "word-popup-source"),
@@ -2799,7 +2858,9 @@
         },
       });
       try {
-        A.offlinePhrases(id, word);
+        if (typeof A.offlinePhrasesLang === "function")
+          A.offlinePhrasesLang(id, word, wordLang);
+        else A.offlinePhrases(id, word);
       } catch (_) {
         clearTimeout(timer);
         pending.delete(id);
@@ -2870,6 +2931,8 @@
         word,
         {
           sentence: text,
+          sourceLang: wordLang,
+          targetLang: S.settings.targetLang || "zh-CN",
         },
         (raw, error) => {
           activeWordRequest = null;
@@ -2918,30 +2981,76 @@
     }
     const id = entry
       ? null
-      : offlineLookup(word, (raw, error) => {
-          if (gen !== sheetGeneration) return;
-          let d = null;
-          try {
-            if (!error && raw)
-              d = typeof raw === "string" ? JSON.parse(raw) : raw;
-          } catch (_) {
-            error = "离线词库响应格式无效";
-          }
-          if (d && typeof d === "object" && !Array.isArray(d)) {
-            showDefinition(d);
-            status.textContent = "离线释义已显示";
-            related();
-          } else if (!entry) {
-            status.textContent = error || "离线词库暂未收录";
-            meanings.replaceChildren(el("p", "notice", status.textContent));
-            related();
-          }
-          if (S.settings.wordAIAuto !== false) loadAI(false);
-        });
-    if (S.settings.autoSpeak !== false) speakManual(word, "en-US");
+      : offlineLookup(
+          word,
+          (raw, error) => {
+            if (gen !== sheetGeneration) return;
+            let d = null;
+            try {
+              if (!error && raw)
+                d = typeof raw === "string" ? JSON.parse(raw) : raw;
+            } catch (_) {
+              error = "离线词库响应格式无效";
+            }
+            if (d && typeof d === "object" && !Array.isArray(d) && d.missingPack) {
+              const pack = d.missingPack;
+              const mb = Math.max(
+                1,
+                Math.round(Number(pack.compressedBytes || 0) / 1e6),
+              );
+              status.textContent = "未安装" + (pack.name || "对应语种离线词典");
+              const cta = el("div", "dict-missing-cta");
+              cta.append(
+                el(
+                  "p",
+                  "",
+                  "尚未下载「" +
+                    pack.name +
+                    "」（约 " +
+                    mb +
+                    " MB，" +
+                    Number(pack.entryCount || 0).toLocaleString() +
+                    " 词条），下载后即可永久离线查词。",
+                ),
+              );
+              const ctaRow = el("div", "row wrap");
+              ctaRow.append(
+                button(
+                  "下载" + pack.name,
+                  () => {
+                    if (window.LumaOfflineDictionaries)
+                      window.LumaOfflineDictionaries.downloadById(pack.id);
+                  },
+                  "primary",
+                ),
+                button(
+                  "管理词典",
+                  () => {
+                    closeSheet();
+                    navigate("settings");
+                  },
+                  "pill",
+                ),
+              );
+              cta.append(ctaRow);
+              meanings.replaceChildren(cta);
+            } else if (d && typeof d === "object" && !Array.isArray(d)) {
+              showDefinition(d);
+              status.textContent = "离线释义已显示";
+              related();
+            } else if (!entry) {
+              status.textContent = error || "离线词库暂未收录";
+              meanings.replaceChildren(el("p", "notice", status.textContent));
+              related();
+            }
+            if (S.settings.wordAIAuto !== false) loadAI(false);
+          },
+          wordLang,
+        );
+    if (S.settings.autoSpeak !== false) speakManual(word, speakLocale);
     return id;
   }
-  function offlineLookup(word, cb) {
+  function offlineLookup(word, cb, lang) {
     if (!A || typeof A.offlineLookup !== "function") {
       cb(null, "当前环境没有可用离线词库");
       return null;
@@ -2955,7 +3064,9 @@
       }, 30000);
     pending.set(id, { cb, timer, kind: "offline" });
     try {
-      A.offlineLookup(id, word);
+      if (typeof A.offlineLookupLang === "function")
+        A.offlineLookupLang(id, word, lang || S.settings.sourceLang || "auto");
+      else A.offlineLookup(id, word);
     } catch (_) {
       clearTimeout(timer);
       pending.delete(id);
@@ -3414,10 +3525,11 @@
       return;
     }
     speech.phase = "en";
+    const sLang = C.detectLanguage(text, S.settings.sourceLang || "auto");
     speech.utterance = native(
       "speak",
       text,
-      "en-US",
+      C.ttsLocale(sLang, S.settings.enAccent),
       Number(S.settings.ttsRate) || 0.9,
     );
   }
@@ -3447,10 +3559,14 @@
           return;
         }
         speech.phase = "zh";
+        const tLocale = C.ttsLocale(
+          S.settings.targetLang || "zh-CN",
+          S.settings.enAccent,
+        );
         speech.utterance = native(
           "speak",
           value,
-          "zh-CN",
+          tLocale,
           Number(S.settings.zhRate) || 0.95,
         );
       });
@@ -3825,6 +3941,13 @@
       ),
     );
     n.append(chModeSec);
+
+    // 3.6 多语种原版书翻译方向
+    const langSec = el("div", "sheet-section");
+    const langHead = el("div", "sheet-section-head");
+    add(langHead, el("span", "", "原版书语言与译文"), el("strong", "", "多语种互译"));
+    langSec.append(langHead, languagePairControls());
+    n.append(langSec);
 
     // 4. 目录 / 朗读 / 自动翻页快捷入口（阅读中显示）
     if (view === "reader" && book()) {
@@ -4375,16 +4498,64 @@
       body.replaceChildren(el("p", "notice", "无法读取本机词典信息。"));
     }
   }
+  function languagePairControls() {
+    const grid = el("div", "lang-pair-grid");
+    const srcSel = select(
+      C.SOURCE_LANGUAGES,
+      S.settings.sourceLang || "auto",
+      (v) => {
+        S.settings.sourceLang = v;
+        save();
+        if (view === "reader") {
+          remember();
+          render();
+        }
+        toast("原文语种已切换");
+      },
+    );
+    const tgtSel = select(
+      C.TARGET_LANGUAGES,
+      S.settings.targetLang || "zh-CN",
+      (v) => {
+        S.settings.targetLang = v;
+        save();
+        toast("目标译文语种已切换");
+      },
+    );
+    grid.append(label("原文语言", srcSel), label("目标译文", tgtSel));
+    return grid;
+  }
   function settings(parent) {
     const head = el("div", "section-head");
     head.append(el("h2", "", "设置"));
     parent.append(head);
+    const langCard = el("section", "card settings-languages");
+    add(
+      langCard,
+      el("h3", "", "多语种原版书翻译"),
+      el(
+        "p",
+        "muted card-intro",
+        "支持自动识别或指定 20+ 原版书语种（英/日/韩/法/德/西/俄/意/葡/拉丁等）并译为任意目标语言；离线 HY-MT / Qwen 模型与云端 AI 均原生生效。",
+      ),
+      languagePairControls(),
+    );
+    parent.append(langCard);
     const dict = el("section", "card settings-dictionary");
     add(
       dict,
-      el("h3", "", "词典设置"),
-      el("p", "muted card-intro", "内置离线英汉维基词典，支持导入自定义词库。"),
-      button("导入自定义词库", () => native("importDictionary"), "primary"),
+      el("h3", "", "多语种离线词典"),
+      el(
+        "p",
+        "muted card-intro",
+        "内置英汉词典，支持按需选择下载日/韩/法/德/西/俄/意/葡/拉丁离线词典包（中文维基词典 CC BY-SA 4.0），也可导入自定义词库。",
+      ),
+    );
+    if (window.LumaOfflineDictionaries) {
+      window.LumaOfflineDictionaries.mount(dict, { toast });
+    }
+    dict.append(
+      button("导入自定义词库", () => native("importDictionary"), "pill"),
     );
     detailsBlock(
       dict,
@@ -4392,7 +4563,7 @@
       el(
         "p",
         "muted",
-        "优先展示离线释义，语境AI是否随后补充由单独设置决定。社区数据可能缺少部分常用词，不能代替出版社审定词典。",
+        "点词查义会按当前文字语种自动匹配已安装的离线词典，优先展示离线释义；语境 AI 是否随后补充由单独设置决定。所有离线词典均经 SHA-256 校验，永久离线可用。",
       ),
       button("词典版本、署名与许可", dictionaryDetails, "pill"),
       button("导入格式与使用权说明", vocabularyHelp, "pill"),
@@ -4977,6 +5148,19 @@
     },
     offlineLookupResult(id, value, error) {
       complete(id, value || null, error);
+    },
+    dictionaryResult(id, value, error) {
+      if (window.LumaOfflineDictionaries)
+        window.LumaOfflineDictionaries.reply(id, value, error);
+    },
+    dictionaryStatus(value) {
+      if (window.LumaOfflineDictionaries)
+        window.LumaOfflineDictionaries.update(value);
+    },
+    dictionaryError(message) {
+      if (window.LumaOfflineDictionaries)
+        window.LumaOfflineDictionaries.error(message);
+      toast(message);
     },
     dictionaryInfoResult(id, value, error) {
       complete(id, value || null, error);
