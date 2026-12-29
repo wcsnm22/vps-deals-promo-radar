@@ -48,6 +48,7 @@
       translationCustomStyle: "",
       sourceLang: "auto",
       targetLang: "zh-CN",
+      uiLang: "auto",
       popoverOpacity: 90,
       loopSentence: false,
       stopAtChapter: false,
@@ -228,6 +229,7 @@
         "no",
         "la",
       ],
+      uiLang: ["auto", "zh", "en", "ja", "ko", "es"],
     })) {
       if (values.includes(input[k])) s.settings[k] = input[k];
     }

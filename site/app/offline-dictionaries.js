@@ -144,9 +144,19 @@
     );
     const top = node("div", "dict-pack-top");
     const titleWrap = node("div", "dict-pack-titles");
+    const nonZhUi =
+      window.LumaI18n && window.LumaI18n.getEffectiveLang() !== "zh";
     titleWrap.append(
-      node("strong", "dict-pack-name", pack.name),
-      node("span", "dict-pack-native", pack.nativeName || pack.id),
+      node(
+        "strong",
+        "dict-pack-name",
+        nonZhUi ? pack.nativeName || pack.name : pack.name,
+      ),
+      node(
+        "span",
+        "dict-pack-native",
+        nonZhUi ? pack.source || pack.id : pack.nativeName || pack.id,
+      ),
     );
     const badge = node(
       "span",

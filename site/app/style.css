@@ -2710,6 +2710,24 @@ details.card.more > summary {
 /* ==========================================================================
    多语种阅读语言切换 & 可下载离线词典包
    ========================================================================== */
+.ui-lang-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-top: 8px;
+}
+
+.ui-lang-strip button {
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+
+.ui-lang-strip button.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
 .lang-pair-bar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

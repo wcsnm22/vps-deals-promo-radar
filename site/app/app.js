@@ -21,8 +21,18 @@
     mode = "read",
     collectionTab = "words",
     currentSentence = 0,
-    selected = null,
-    autoTimer = null,
+    selected = null;
+  if (window.LumaI18n) {
+    try {
+      const parsed = stored ? JSON.parse(stored) : null;
+      const hasTarget = !!(parsed && parsed.settings && parsed.settings.targetLang);
+      if (!hasTarget) {
+        S.settings.targetLang = window.LumaI18n.defaultTargetForSystem();
+      }
+    } catch (_) {}
+    window.LumaI18n.setLang(S.settings.uiLang || "auto");
+  }
+  let autoTimer = null,
     saveTimer = null,
     scrollTimer = null,
     toastTimer = null,
@@ -300,7 +310,7 @@
       /^[%A-Za-z0-9+/=]{120,}$/.test(str)
     )
       return;
-    $("toast").textContent = str;
+    $("toast").textContent = window.LumaI18n ? window.LumaI18n.t(str) : str;
     $("toast").classList.add("show");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3000);
@@ -618,6 +628,9 @@
     else if (view === "lists") lists();
     else settings($("main"));
     style();
+    if (window.LumaI18n) {
+      window.LumaI18n.setLang(S.settings.uiLang || "auto");
+    }
   }
   function empty(parent, mark, title, text, action) {
     const n = el("div", "empty");
@@ -1696,6 +1709,9 @@
       highlight(false);
     });
     style();
+    if (window.LumaI18n) {
+      window.LumaI18n.setLang(S.settings.uiLang || "auto");
+    }
   }
   const segmenterCache = new Map();
   function wordSegmenter(lang) {
@@ -4565,6 +4581,43 @@
     const head = el("div", "section-head");
     head.append(el("h2", "", "设置"));
     parent.append(head);
+    const uiLangCard = el("section", "card settings-ui-lang");
+    add(
+      uiLangCard,
+      el("h3", "", "界面语言"),
+      el(
+        "p",
+        "muted card-intro",
+        "支持中 / 英 / 日 / 韩 / 西自动跟随系统语言或手动切换。",
+      ),
+    );
+    const uiLangStrip = el("div", "ui-lang-strip");
+    const currentUiLang = S.settings.uiLang || "auto";
+    [
+      ["auto", "跟随系统"],
+      ["zh", "中文"],
+      ["en", "English"],
+      ["ja", "日本語"],
+      ["ko", "한국어"],
+      ["es", "Español"],
+    ].forEach(([code, labelText]) => {
+      const btn = button(
+        labelText,
+        () => {
+          S.settings.uiLang = code;
+          if (window.LumaI18n) window.LumaI18n.setLang(code);
+          save();
+          render();
+          toast("界面语言已切换");
+        },
+        "pill" + (currentUiLang === code ? " active" : ""),
+      );
+      btn.setAttribute("data-ui-lang", code);
+      if (code !== "auto") btn.setAttribute("data-i18n-skip", "1");
+      uiLangStrip.append(btn);
+    });
+    uiLangCard.append(uiLangStrip);
+    parent.append(uiLangCard);
     const dict = el("section", "card settings-dictionary");
     add(
       dict,
