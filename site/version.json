@@ -1,0 +1,13 @@
+{
+  "versionCode": 25,
+  "versionName": "0.8.3",
+  "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
+  "mirrorUrls": [
+    "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
+    "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
+  ],
+  "sizeBytes": 24640352,
+  "sha256": "2bcd0aa79ba510be5103ed27038fd911caded511b0d08fd4629e6d4f662fd8d9",
+  "changelog": "1. 新增应用内直接检查更新、进度条下载、SHA-256 校验与一键安装\n2. 设置页面重构为清爽分组中心与聚焦子页\n3. 全界面 17 语种多语言完整翻译覆盖",
+  "updatedAt": "2026-12-30T14:23:26Z"
+}
