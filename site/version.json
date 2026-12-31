@@ -1,13 +1,13 @@
 {
-  "versionCode": 29,
-  "versionName": "0.8.7",
+  "versionCode": 30,
+  "versionName": "0.8.8",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24656736,
-  "sha256": "2a7a40222032e0ecfc166549fed0f6e94d4a62e30c9f9c5423d5763c9054353b",
-  "changelog": "1. 社区「荐书」接入每日 3 本 AI 自动推荐，下方自动标识系统语言原著译名\n2. 推荐理由按当前系统/界面语言动态生成并缓存，支持 17 种语言\n3. 极简无标题界面 + 阅读时长里程碑 + 句段免费生图 + 版权采购意愿统计",
-  "updatedAt": "2026-12-31T04:32:42Z"
+  "sizeBytes": 24660832,
+  "sha256": "0221179a518bd3dc04d89ad1a8dcb95b2959a9c6ba4f7266312d52f4413c9aa8",
+  "changelog": "1. 写文段赏析发布时可选生成意境背景图（免费模型 · 全站每日共享 20 次），社区卡片沉浸展示\n2. 社区「荐书」接入每日 3 本 AI 推荐，自动按系统语言展示原著译名与推荐语\n3. 优化应用内更新清单实时防缓存拉取，检查更新更及时",
+  "updatedAt": "2026-12-31T05:11:37Z"
 }
