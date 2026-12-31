@@ -1,13 +1,13 @@
 {
-  "versionCode": 28,
-  "versionName": "0.8.6",
+  "versionCode": 29,
+  "versionName": "0.8.7",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24652640,
-  "sha256": "d59667ac77227fac37501d6a673ec8adb6359b80d2a3440b1b88410b39293285",
-  "changelog": "1. 社区新增「荐书」板块：多语种原创好书推荐、难度筛选与「想读」标记（仅推荐，零版权风险）\n2. 极简无冗余标题界面 + 阅读时长与 10 项里程碑成就\n3. 新增可选句段免费生图（全站每日共享 20 次）与版权采购意愿统计",
-  "updatedAt": "2026-12-31T04:13:56Z"
+  "sizeBytes": 24656736,
+  "sha256": "2a7a40222032e0ecfc166549fed0f6e94d4a62e30c9f9c5423d5763c9054353b",
+  "changelog": "1. 社区「荐书」接入每日 3 本 AI 自动推荐，下方自动标识系统语言原著译名\n2. 推荐理由按当前系统/界面语言动态生成并缓存，支持 17 种语言\n3. 极简无标题界面 + 阅读时长里程碑 + 句段免费生图 + 版权采购意愿统计",
+  "updatedAt": "2026-12-31T04:32:42Z"
 }
