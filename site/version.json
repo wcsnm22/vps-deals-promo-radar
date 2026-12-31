@@ -1,13 +1,13 @@
 {
-  "versionCode": 25,
-  "versionName": "0.8.3",
+  "versionCode": 26,
+  "versionName": "0.8.4",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
   "sizeBytes": 24640352,
-  "sha256": "2bcd0aa79ba510be5103ed27038fd911caded511b0d08fd4629e6d4f662fd8d9",
-  "changelog": "1. 新增应用内直接检查更新、进度条下载、SHA-256 校验与一键安装\n2. 设置页面重构为清爽分组中心与聚焦子页\n3. 全界面 17 语种多语言完整翻译覆盖",
-  "updatedAt": "2026-12-30T14:23:26Z"
+  "sha256": "1c11d34c1a915d07d69dd0ec15052ef4d6905b914ace2d0a2d834f93088cc83e",
+  "changelog": "1. 极简界面升级：移除各主页面顶部的多余品牌栏与书封水印，统一清爽页面标题\n2. 书架搜索按钮收纳至书架顶栏，精简词单与底部导航视觉\n3. 保留完整阅读、社区、离线词典与本机翻译功能",
+  "updatedAt": "2026-12-31T03:09:20Z"
 }
