@@ -1,15 +1,15 @@
 {
   "edition": "standard",
   "package": "cn.lumareader.app",
-  "versionCode": 31,
-  "versionName": "0.9.0",
+  "versionCode": 32,
+  "versionName": "0.9.1",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24689627,
-  "sha256": "de75b69d4a42610a1b7a35606dd9c6cab8983247132287e48421c8eba145db52",
-  "changelog": "1. 新增多格式文档导入：支持 Word (.docx)、PDF、RTF、Markdown (.md)、HTML 与正版试题包 (.lumaexam)\n2. 同步推出独立安装包「lumeread 考试版」（与阅读版可共存安装，专注刷题/模考/错题本）\n3. 保留全部阅读、离线词典、本地/云端 AI 与社区鉴赏体验",
-  "updatedAt": "2027-01-01T11:15:12Z"
+  "sizeBytes": 24693723,
+  "sha256": "7e34352585700fe1017e78b43661cc47ae570425f3b5f695bebcc3aff82a768c",
+  "changelog": "1. 支持多格式文档导入：Word (.docx)、PDF、RTF、Markdown (.md)、HTML 与正版试题包 (.lumaexam)\n2. 同步提供独立「lumeread 考试版」下载与更新通道\n3. 优化文档解析稳定性与界面细节",
+  "updatedAt": "2027-01-01T13:24:18Z"
 }

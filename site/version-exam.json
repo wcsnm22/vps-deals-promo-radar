@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 31,
-  "versionName": "0.9.0",
+  "versionCode": 32,
+  "versionName": "0.9.1",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24689627,
-  "sha256": "d37003540356ac495fb3fcdaa1ae2db1cb8163e2c726c005abbf04a7be557510",
-  "changelog": "1. 全新独立「lumeread 考试版」：支持与阅读版共存安装，独立更新通道\n2. 支持导入 Word (.docx)、PDF、TXT、MD、RTF、EPUB 与 .lumaexam 试题包，智能识别阅读原文、题干、A-D 选项与答案\n3. 内置刷题模式、计时模考、一键批量录入答案、AI 逐题解析、自动错题本，以及正版外语试题与词典库入口",
-  "updatedAt": "2027-01-01T11:15:24Z"
+  "sizeBytes": 24693723,
+  "sha256": "25f15eba9dc34f2485ca87fa9a78adbddd035b588d2bf1e6d8f97f14dfbd4465",
+  "changelog": "1. 新增做完后专属「复盘回顾」模式：解锁原文逐句翻译、一键全文双语对照、题干与选项翻译、点词查典、AI 逐题解析与「只看错题」筛选\n2. 刷题模式与计时模考中严格隐藏整句翻译、全文翻译与 AI 解析，还原真实考场练习体验\n3. 交卷后可一键进入复盘回顾，并支持切入「沉浸精读」深度研读",
+  "updatedAt": "2027-01-01T13:24:31Z"
 }
