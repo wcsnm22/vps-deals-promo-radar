@@ -1,0 +1,15 @@
+{
+  "edition": "exam",
+  "package": "cn.lumareader.exam",
+  "versionCode": 31,
+  "versionName": "0.9.0",
+  "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
+  "mirrorUrls": [
+    "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
+    "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
+  ],
+  "sizeBytes": 24689627,
+  "sha256": "d37003540356ac495fb3fcdaa1ae2db1cb8163e2c726c005abbf04a7be557510",
+  "changelog": "1. 全新独立「lumeread 考试版」：支持与阅读版共存安装，独立更新通道\n2. 支持导入 Word (.docx)、PDF、TXT、MD、RTF、EPUB 与 .lumaexam 试题包，智能识别阅读原文、题干、A-D 选项与答案\n3. 内置刷题模式、计时模考、一键批量录入答案、AI 逐题解析、自动错题本，以及正版外语试题与词典库入口",
+  "updatedAt": "2027-01-01T11:15:24Z"
+}

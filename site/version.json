@@ -1,13 +1,15 @@
 {
-  "versionCode": 30,
-  "versionName": "0.8.8",
+  "edition": "standard",
+  "package": "cn.lumareader.app",
+  "versionCode": 31,
+  "versionName": "0.9.0",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24660832,
-  "sha256": "0221179a518bd3dc04d89ad1a8dcb95b2959a9c6ba4f7266312d52f4413c9aa8",
-  "changelog": "1. 写文段赏析发布时可选生成意境背景图（免费模型 · 全站每日共享 20 次），社区卡片沉浸展示\n2. 社区「荐书」接入每日 3 本 AI 推荐，自动按系统语言展示原著译名与推荐语\n3. 优化应用内更新清单实时防缓存拉取，检查更新更及时",
-  "updatedAt": "2026-12-31T05:11:37Z"
+  "sizeBytes": 24689627,
+  "sha256": "de75b69d4a42610a1b7a35606dd9c6cab8983247132287e48421c8eba145db52",
+  "changelog": "1. 新增多格式文档导入：支持 Word (.docx)、PDF、RTF、Markdown (.md)、HTML 与正版试题包 (.lumaexam)\n2. 同步推出独立安装包「lumeread 考试版」（与阅读版可共存安装，专注刷题/模考/错题本）\n3. 保留全部阅读、离线词典、本地/云端 AI 与社区鉴赏体验",
+  "updatedAt": "2027-01-01T11:15:12Z"
 }
