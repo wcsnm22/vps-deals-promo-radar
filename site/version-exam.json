@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 36,
-  "versionName": "0.9.5",
+  "versionCode": 37,
+  "versionName": "0.9.6",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24747038,
-  "sha256": "93e28fe635f044d3d847a53fb6c89fbb292959f842d3f18e310be252a425f40c",
-  "changelog": "1. 新增外部 MDict (.mdx) 离线词典导入与本地高速检索（兼容自备牛津/朗文/柯林斯/大辞林等 .mdx 词典），复盘与错题查词优先展示\n2. 错题本升级双栏切换「错题本 | 生词本」：复盘、错题与精读中收藏的单词自动归档，支持搜索、手动添加与释义补全\n3. 考试版生词本与错题本均支持一键导出 Anki 卡片（原生 .apkg 卡包直导 AnkiDroid + 通用 .txt 文本双格式）",
-  "updatedAt": "2027-01-02T01:41:37Z"
+  "sizeBytes": 24759326,
+  "sha256": "c25426c5ed7c3c9336c1195681a0c69fe721b9bd4c84b9bcdff7cb7d1470e01f",
+  "changelog": "1. 新增「母语 + 备考语言」智能引导与切换：覆盖 14 种界面语言 × 7 大外语（英/日/韩/德/法/西/HSK中文），自动匹配对应考试（四六级/考研/中高考/雅思/托福/PTE/GRE/剑桥/DET/JLPT/TOPIK/TestDaF/DELF/DELE/HSK）与专属题型\n2. 内置 10 份覆盖全 7 语种的原创无版权风险模拟样卷，按备考方向自动匹配载入，AI 一键转卷提示词与题库也随所选考试自动定制\n3. 修复德福 TestDaF 试卷与 C-Test 题型识别优先级，持续优化 MDict (.mdx) 查词与 Anki 卡片导出体验",
+  "updatedAt": "2027-01-02T01:54:50Z"
 }

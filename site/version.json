@@ -1,15 +1,15 @@
 {
   "edition": "standard",
   "package": "cn.lumareader.app",
-  "versionCode": 36,
-  "versionName": "0.9.5",
+  "versionCode": 37,
+  "versionName": "0.9.6",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24747038,
-  "sha256": "0b6b9402d833865319d43b333acba5a32f3ea5df491a37da0b70ceed34ed2c7a",
-  "changelog": "1. 新增外部 MDict (.mdx) 离线词典导入与本地高速索引引擎（支持 v1.2/v2.0、Zlib/LZO 压缩、Encrypted=2 索引解密与 @@@LINK= 跳转），导入牛津/朗文/柯林斯/大辞林等自备词典后查词优先展示\n2. 收藏「单词」页新增一键导出 Anki 卡片：支持原生 .apkg 卡包（点击直导 AnkiDroid / Anki）与通用 .txt 制表符文本双格式\n3. 同步发布「lumeread 考试版 v0.9.5」，错题本内置生词本并支持 Anki 卡片导出",
-  "updatedAt": "2027-01-02T01:41:25Z"
+  "sizeBytes": 24759326,
+  "sha256": "3e50fcc511488056b14f1c47953742b8bced5fcd3cb2178042b470a239f4c56f",
+  "changelog": "1. 同步发布「lumeread 考试版 v0.9.6」：首次进入即可选择母语与学习语言，自动匹配全球 7 大语种考试体系、专属题型与原创样卷\n2. 全面支持 MDict (.mdx) 外部离线词典导入与本地高速索引，查词优先展示\n3. 收藏单词与考试版生词本/错题本均支持一键导出 Anki 原生 .apkg 卡包与通用 .txt 文本",
+  "updatedAt": "2027-01-02T01:54:38Z"
 }
