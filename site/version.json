@@ -1,15 +1,15 @@
 {
   "edition": "standard",
   "package": "cn.lumareader.app",
-  "versionCode": 34,
-  "versionName": "0.9.3",
+  "versionCode": 35,
+  "versionName": "0.9.4",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24714270,
-  "sha256": "ec0f3b89c228bfcdbb0e386334df70e72ca21f599ce074c641129141be903f72",
-  "changelog": "1. 新增 LumeExam 1.0 标准制卷格式（.lmexam / .txt / .md / .docx），100% 确定性解析 8 大考试题型\n2. 同步发布「lumeread 考试版 v0.9.3」，内置「制卷格式模板」与「AI 一键转卷提示词」\n3. 优化文档导入体验",
-  "updatedAt": "2027-01-02T01:04:08Z"
+  "sizeBytes": 24718366,
+  "sha256": "0539b8c805232cd8c783e6954bd8219b6d66c6530989ba5d6cc42ac9e95a5cd3",
+  "changelog": "1. 升级 LumeExam 1.1 标准制卷引擎，全面覆盖 13 大全球考试体系\n2. 同步发布「lumeread 考试版 v0.9.4」，新增单篇混排、听力模式、文中点空选词、GRE 多空、残词填空与限词简答\n3. 优化整体稳定性与界面体验",
+  "updatedAt": "2027-01-02T01:26:59Z"
 }

@@ -1,104 +1,108 @@
-@lumeexam: 1.0
-@title: LumeExam 1.0 全题型标准示范卷（8 大题型）
-@exam: 通用综合示范（四六级 / 考研 / 雅思 / 托福 / PTE / 高考）
+@lumeexam: 1.1
+@title: LumeExam 1.1 全能示范卷（混排 · 听力 · 文中点空 · GRE多空 · 残词 · 简答 · 德福/HSK）
+@exam: IELTS / CET-6 / GRE / DET / 剑桥 / 德福 / HSK 综合
 @lang: en
 @time: 40
 
-## [单选] Section I · Reading Comprehension（阅读单选）
+## [混合] Passage 1 · 单篇原文混排多题型（雅思 / 德福风格）
 @passage
-Urban micro-forests are compact plots densely planted with native tree species. Unlike manicured lawns, they mimic the multi-layered structure of mature woodlands, lowering afternoon heat while absorbing stormwater efficiently.
+Urban micro-forests are compact plots densely planted with native tree species. Unlike manicured lawns, they mimic the multi-layered structure of mature woodlands, lowering afternoon heat by up to 4°C while absorbing stormwater far more efficiently.
 
-1. What makes urban micro-forests different from conventional lawns?
-A. They require daily chemical sprays.
-B. They replicate the layered structure of mature native woodlands.
-C. They are built exclusively on rural farmland.
-D. They prevent rainwater from entering soil.
-= B
-> 原文明确说明 micro-forests mimic the multi-layered structure of mature woodlands，故选 B。
-
-## [判断:TFNG] Section II · IELTS True / False / Not Given
-@passage
-Deep-sea hydrothermal vents sustain thriving biological communities in complete darkness. Specialized bacteria convert sulfur compounds from the seabed into usable chemical energy without sunlight.
-
-2. Hydrothermal vent ecosystems rely directly on sunlight.
-= FALSE
-> 原文指出 in complete darkness 及 without sunlight，与题干矛盾，选 FALSE。
-
-3. Specialized bacteria near vents turn sulfur compounds into energy.
+### [判断:TFNG] Questions 1-2 · 判断正误
+1. Urban micro-forests absorb stormwater more efficiently than manicured lawns.
 = TRUE
-> 与原文第二句完全一致，选 TRUE。
+> 原文明确说明 absorbing stormwater far more efficiently。
 
-4. Most hydrothermal vents are located near Antarctica.
+2. Most urban micro-forests are financed by international airlines.
 = NOT GIVEN
-> 原文未提及热液喷口在南极洲附近的分布情况，选 NOT GIVEN。
+> 原文未提及资金来源。
 
-## [选词填空] Section III · CET / PTE Banked Cloze（选词填空）
+### [单选] Question 3 · 细节单选
+3. What distinguishes urban micro-forests from conventional lawns?
+A. Daily chemical spraying
+B. Multi-layered native woodland structure
+C. Exclusive rural placement
+D. Waterproof concrete ground cover
+= B
+> 原文写到 mimic the multi-layered structure of mature woodlands。
+
+### [简答] Question 4 · 限词简答 / 剑桥同义句改写
+4. Rewrite using the keyword (max 4 words): Although the storm was severe, they finished planting. -> They finished planting _____ the severe storm.
+@keyword: despite
+@maxwords: 4
+= despite
+> 含关键词 despite 且词数不超过 4 词。
+
+## [听力:2] Section II · 听力精听（作答隐藏原文 · 复盘解锁译文）
+@transcript
+Good morning, everyone. Today's campus library orientation begins at nine thirty in the main lobby. Please bring your student ID card to activate borrowing privileges and offline database access.
+
+5. Where does the campus library orientation begin?
+A. In the science laboratory
+B. In the main lobby
+C. At the east entrance
+D. On the fourth floor
+= B
+> 听力原文提到 begins at nine thirty in the main lobby。
+
+## [选词填空] Section III · 文中直接点空选词 (CET / PTE)
 @passage
-Solar panels have become [5] cheaper over the past decade, encouraging rural towns to [6] clean microgrids that remain [7] during winter storms.
+Solar panels have become [6] cheaper over the past decade, encouraging rural towns to [7] clean microgrids that remain [8] during severe winter storms.
 @bank
 A: dramatically
 B: adopt
 C: resilient
 D: hesitate
 E: fragile
-F: abandon
-
-5. [5] 处最佳词汇
-= A
-> 修饰比较级 cheaper 用副词 dramatically（显著地）。
 
 6. [6] 处最佳词汇
-= B
-> encourage sb. to do 后接动词原形 adopt（采用）。
+= A
+> 修饰比较级 cheaper 需用副词 dramatically。
 
 7. [7] 处最佳词汇
+= B
+> encourage sb. to do 后接动词原形 adopt。
+
+8. [8] 处最佳词汇
 = C
-> remain 后接形容词 resilient（有韧性的）。
+> remain 后接褒义形容词 resilient（有韧性的）。
 
-## [多选:2] Section IV · TOEFL / IELTS Multiple Choice（多选题）
+## [多空] Section IV · GRE 双空联动（全对得分）
+9. While early critics dismissed the green-roof policy as (i)_____, five-year municipal records showed its cooling benefits were (ii)_____.
+@blank Blank (i)
+A. shortsighted
+B. extravagant
+C. identical
+@blank Blank (ii)
+A. negligible
+B. substantial
+C. accidental
+= A|B
+> While 引导转折：批评者认为短视(shortsighted)，五年市政记录却表明降温收益显著(substantial)。
+
+## [残词] Section V · 多邻国 DET / 首字母残词填空 (C-Test)
+10. Renewable battery storage tech_____ is advancing rapidly every year.
+@prefix: tech
+= technology
+> 固定前缀 tech + 补全 nology 组成 technology（输入后半段或完整词均可判对）。
+
+## [判断:JNN] Section VI · 德福 TestDaF (Ja / Nein / Nicht im Text)
 @passage
-Public libraries reversed declining visits by extending evening hours and offering free coding workshops for neighborhood residents.
+Immer mehr Studierende in Deutschland nutzen digitale Fachbibliotheken für ihre Abschlussarbeiten.
 
-8. Choose TWO reasons for the libraries' revival.
-A. Extended evening opening hours
-B. Higher overdue book penalties
-C. Free neighborhood coding workshops
-D. Removing all paper books
-E. Closing weekend branches
-= AC
-> 对应 extending evening hours 与 free coding workshops，选 AC（顺序不限）。
+11. Digitale Fachbibliotheken werden immer häufiger von Studierenden genutzt.
+= JA
+> 与原文 Immer mehr Studierende nutzen digitale Fachbibliotheken 完全一致。
 
-## [匹配] Section V · List of Headings / 段落信息匹配
-@pool
-i: Early wooden canal locks
-ii: Disruptions caused by winter ice
-iii: Automated modern water gates
-iv: Tourism revenue along historic waterways
+12. Alle deutschen Universitäten schließen bis 2028 ihre gedruckten Archive.
+= NICHT IM TEXT
+> 原文未提及关闭纸质档案馆。
 
-9. Paragraph A describes how seasonal freezing delayed cargo barges for weeks.
-= ii
-> 对应冬季结冰造成的航运延误。
-
-10. Paragraph B explains computerized sensors that regulate water levels today.
-= iii
-> 对应现代化自动水闸。
-
-## [填空] Section VI · 高考语法填空 / IELTS Completion
-11. The stone bridge _____ (build) in 1892 still connects both sides of the valley.
-@hint: build
-= built / constructed
-> 被动完成关系，填过去分词 built（支持用 / 设置多个等价答案）。
-
-## [排序] Section VII · PTE / 考研段落排序
-12. 请按正确的逻辑顺序排列以下四段话：
-A. As a result, cycling collisions fell by 30%.
-B. In 2021, planners redesigned ten busy downtown avenues.
-C. Concrete curbs separated bicycle lanes from turning trucks.
-D. Neighboring districts soon adopted the same street design.
-= B-C-A-D
-> 逻辑链：背景(B) → 具体措施(C) → 安全结果(A) → 推广效仿(D)。
-
-## [翻译] Section VIII · 段落翻译 / 写作
-13. 请将下面这句话翻译成英文：中国传统茶文化注重人与自然的和谐。
-= Traditional Chinese tea culture emphasizes harmony between humanity and nature.
-> 关键词：emphasizes（注重）、harmony（和谐）。复盘模式下支持「AI 批改与润色」。
+## [排序] Section VII · HSK / PTE 排序题
+13. 请按正确顺序排列以下词语（HSK 连词成句示例）：
+A. 我们
+B. 已经顺利
+C. 完成了
+D. 这项研究任务
+= A-B-C-D
+> 标准汉语主谓宾语序：我们已经顺利完成了这项研究任务。

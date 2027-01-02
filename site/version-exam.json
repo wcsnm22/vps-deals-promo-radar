@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 34,
-  "versionName": "0.9.3",
+  "versionCode": 35,
+  "versionName": "0.9.4",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24714270,
-  "sha256": "c01ef1d9d85c7d11f700347e878a499bb5f0046973829618ba016d5749b05d7b",
-  "changelog": "1. 正式推出 LumeExam 1.0 标准制卷格式（.lmexam / .txt / .md / .docx 通用），仅需 6 个极简标记即可 100% 零误差解析 8 大考试题型\n2. 应用内新增「制卷格式模板」弹窗：支持一键复制「AI 转卷提示词」、复制标准模板，以及一键导入模板直接体验\n3. 支持中高考、四六级、考研、雅思、托福、PTE、TOPIK、JLPT 八大考试体系与做完复盘模式",
-  "updatedAt": "2027-01-02T01:04:20Z"
+  "sizeBytes": 24718366,
+  "sha256": "de457fbff48575915b81b6adbbd1dc353d9f2202ee2a68272b8c8159bc15fae4",
+  "changelog": "1. 升级 LumeExam 1.1：支持「单篇原文混排多题型」（### 子题组切换），完整还原雅思/德福整篇真题\n2. 新增「听力模式」：支持绑定本地音频或内置 TTS 朗读，作答阶段限播且严格隐藏听力原文，复盘自动解锁精听+逐句翻译\n3. 新增「文中直接点击空格选词/填空」、GRE 双三空联动、多邻国/首字母残词填空、剑桥/雅思限词简答改写，以及德福(Ja/Nein/Nicht im Text)/法语 DELF/HSK 自动识别",
+  "updatedAt": "2027-01-02T01:27:11Z"
 }
