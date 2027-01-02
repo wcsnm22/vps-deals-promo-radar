@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 32,
-  "versionName": "0.9.1",
+  "versionCode": 33,
+  "versionName": "0.9.2",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24693723,
-  "sha256": "25f15eba9dc34f2485ca87fa9a78adbddd035b588d2bf1e6d8f97f14dfbd4465",
-  "changelog": "1. 新增做完后专属「复盘回顾」模式：解锁原文逐句翻译、一键全文双语对照、题干与选项翻译、点词查典、AI 逐题解析与「只看错题」筛选\n2. 刷题模式与计时模考中严格隐藏整句翻译、全文翻译与 AI 解析，还原真实考场练习体验\n3. 交卷后可一键进入复盘回顾，并支持切入「沉浸精读」深度研读",
-  "updatedAt": "2027-01-01T13:24:31Z"
+  "sizeBytes": 24706078,
+  "sha256": "6f679f7fb53d9e07c219e7a88621995ac5485f202e51a43a2deaf982de448609",
+  "changelog": "1. 全新通用多考试题型识别引擎：自动识别中高考、四六级、考研、雅思、托福、PTE、TOPIK、JLPT 八大考试体系\n2. 原生支持 8 大交互题型：单选（含①-④/1-4/ア-エ）、多选、判断（T/F/NG、Y/N/NG、○/×）、选词填空词库、段落/小标题匹配、语法填空、段落排序、翻译与写作\n3. 保留作答阶段严格隐藏翻译、做完后「复盘回顾」解锁逐句/全文翻译、查词与 AI 批改解析",
+  "updatedAt": "2027-01-02T00:56:05Z"
 }

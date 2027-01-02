@@ -1,15 +1,15 @@
 {
   "edition": "standard",
   "package": "cn.lumareader.app",
-  "versionCode": 32,
-  "versionName": "0.9.1",
+  "versionCode": 33,
+  "versionName": "0.9.2",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24693723,
-  "sha256": "7e34352585700fe1017e78b43661cc47ae570425f3b5f695bebcc3aff82a768c",
-  "changelog": "1. 支持多格式文档导入：Word (.docx)、PDF、RTF、Markdown (.md)、HTML 与正版试题包 (.lumaexam)\n2. 同步提供独立「lumeread 考试版」下载与更新通道\n3. 优化文档解析稳定性与界面细节",
-  "updatedAt": "2027-01-01T13:24:18Z"
+  "sizeBytes": 24706078,
+  "sha256": "b95b2569bfc99a778cd745817cb2154fbb90422180c65734c4c27cf6975607a9",
+  "changelog": "1. 新增通用多题型识别引擎（exam-parser.js），支持多格式文档导入\n2. 同步发布「lumeread 考试版 v0.9.2」，全面兼容中高考/四六级/考研/雅思/托福/PTE/TOPIK/JLPT 8 大题型\n3. 持续优化稳定性与细节体验",
+  "updatedAt": "2027-01-02T00:55:54Z"
 }
