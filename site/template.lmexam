@@ -1,0 +1,104 @@
+@lumeexam: 1.0
+@title: LumeExam 1.0 全题型标准示范卷（8 大题型）
+@exam: 通用综合示范（四六级 / 考研 / 雅思 / 托福 / PTE / 高考）
+@lang: en
+@time: 40
+
+## [单选] Section I · Reading Comprehension（阅读单选）
+@passage
+Urban micro-forests are compact plots densely planted with native tree species. Unlike manicured lawns, they mimic the multi-layered structure of mature woodlands, lowering afternoon heat while absorbing stormwater efficiently.
+
+1. What makes urban micro-forests different from conventional lawns?
+A. They require daily chemical sprays.
+B. They replicate the layered structure of mature native woodlands.
+C. They are built exclusively on rural farmland.
+D. They prevent rainwater from entering soil.
+= B
+> 原文明确说明 micro-forests mimic the multi-layered structure of mature woodlands，故选 B。
+
+## [判断:TFNG] Section II · IELTS True / False / Not Given
+@passage
+Deep-sea hydrothermal vents sustain thriving biological communities in complete darkness. Specialized bacteria convert sulfur compounds from the seabed into usable chemical energy without sunlight.
+
+2. Hydrothermal vent ecosystems rely directly on sunlight.
+= FALSE
+> 原文指出 in complete darkness 及 without sunlight，与题干矛盾，选 FALSE。
+
+3. Specialized bacteria near vents turn sulfur compounds into energy.
+= TRUE
+> 与原文第二句完全一致，选 TRUE。
+
+4. Most hydrothermal vents are located near Antarctica.
+= NOT GIVEN
+> 原文未提及热液喷口在南极洲附近的分布情况，选 NOT GIVEN。
+
+## [选词填空] Section III · CET / PTE Banked Cloze（选词填空）
+@passage
+Solar panels have become [5] cheaper over the past decade, encouraging rural towns to [6] clean microgrids that remain [7] during winter storms.
+@bank
+A: dramatically
+B: adopt
+C: resilient
+D: hesitate
+E: fragile
+F: abandon
+
+5. [5] 处最佳词汇
+= A
+> 修饰比较级 cheaper 用副词 dramatically（显著地）。
+
+6. [6] 处最佳词汇
+= B
+> encourage sb. to do 后接动词原形 adopt（采用）。
+
+7. [7] 处最佳词汇
+= C
+> remain 后接形容词 resilient（有韧性的）。
+
+## [多选:2] Section IV · TOEFL / IELTS Multiple Choice（多选题）
+@passage
+Public libraries reversed declining visits by extending evening hours and offering free coding workshops for neighborhood residents.
+
+8. Choose TWO reasons for the libraries' revival.
+A. Extended evening opening hours
+B. Higher overdue book penalties
+C. Free neighborhood coding workshops
+D. Removing all paper books
+E. Closing weekend branches
+= AC
+> 对应 extending evening hours 与 free coding workshops，选 AC（顺序不限）。
+
+## [匹配] Section V · List of Headings / 段落信息匹配
+@pool
+i: Early wooden canal locks
+ii: Disruptions caused by winter ice
+iii: Automated modern water gates
+iv: Tourism revenue along historic waterways
+
+9. Paragraph A describes how seasonal freezing delayed cargo barges for weeks.
+= ii
+> 对应冬季结冰造成的航运延误。
+
+10. Paragraph B explains computerized sensors that regulate water levels today.
+= iii
+> 对应现代化自动水闸。
+
+## [填空] Section VI · 高考语法填空 / IELTS Completion
+11. The stone bridge _____ (build) in 1892 still connects both sides of the valley.
+@hint: build
+= built / constructed
+> 被动完成关系，填过去分词 built（支持用 / 设置多个等价答案）。
+
+## [排序] Section VII · PTE / 考研段落排序
+12. 请按正确的逻辑顺序排列以下四段话：
+A. As a result, cycling collisions fell by 30%.
+B. In 2021, planners redesigned ten busy downtown avenues.
+C. Concrete curbs separated bicycle lanes from turning trucks.
+D. Neighboring districts soon adopted the same street design.
+= B-C-A-D
+> 逻辑链：背景(B) → 具体措施(C) → 安全结果(A) → 推广效仿(D)。
+
+## [翻译] Section VIII · 段落翻译 / 写作
+13. 请将下面这句话翻译成英文：中国传统茶文化注重人与自然的和谐。
+= Traditional Chinese tea culture emphasizes harmony between humanity and nature.
+> 关键词：emphasizes（注重）、harmony（和谐）。复盘模式下支持「AI 批改与润色」。

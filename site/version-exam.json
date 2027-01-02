@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 33,
-  "versionName": "0.9.2",
+  "versionCode": 34,
+  "versionName": "0.9.3",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24706078,
-  "sha256": "6f679f7fb53d9e07c219e7a88621995ac5485f202e51a43a2deaf982de448609",
-  "changelog": "1. 全新通用多考试题型识别引擎：自动识别中高考、四六级、考研、雅思、托福、PTE、TOPIK、JLPT 八大考试体系\n2. 原生支持 8 大交互题型：单选（含①-④/1-4/ア-エ）、多选、判断（T/F/NG、Y/N/NG、○/×）、选词填空词库、段落/小标题匹配、语法填空、段落排序、翻译与写作\n3. 保留作答阶段严格隐藏翻译、做完后「复盘回顾」解锁逐句/全文翻译、查词与 AI 批改解析",
-  "updatedAt": "2027-01-02T00:56:05Z"
+  "sizeBytes": 24714270,
+  "sha256": "c01ef1d9d85c7d11f700347e878a499bb5f0046973829618ba016d5749b05d7b",
+  "changelog": "1. 正式推出 LumeExam 1.0 标准制卷格式（.lmexam / .txt / .md / .docx 通用），仅需 6 个极简标记即可 100% 零误差解析 8 大考试题型\n2. 应用内新增「制卷格式模板」弹窗：支持一键复制「AI 转卷提示词」、复制标准模板，以及一键导入模板直接体验\n3. 支持中高考、四六级、考研、雅思、托福、PTE、TOPIK、JLPT 八大考试体系与做完复盘模式",
+  "updatedAt": "2027-01-02T01:04:20Z"
 }
