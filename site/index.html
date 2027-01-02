@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>lumeread · 为深度原版阅读与外语备考而生的多语种本地应用 (v0.9.4)</title>
-  <meta name="description" content="lumeread 双版本发布（阅读版 + 考试版）：支持 Word/PDF/EPUB/TXT/试题包导入、轻点离线查词与整句翻译、计时模考、错题本、本机离线模型与云端 AI 自由切换。">
+  <title>lumeread · 为深度原版阅读与外语备考而生的多语种本地应用 (v0.9.5)</title>
+  <meta name="description" content="lumeread 双版本发布（阅读版 + 考试版）：支持 Word/PDF/EPUB/TXT/试题包与 MDict (.mdx) 离线词典导入、生词本一键导出 Anki 卡片 (.apkg/.txt)、计时模考与自动错题本。">
   <link rel="icon" type="image/png" href="icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -17,7 +17,7 @@
         <a href="#" class="brand">
           <img src="icon.png" alt="lumeread 图标" class="brand-icon">
           <span>lumeread</span>
-          <span class="brand-ver">v0.9.4</span>
+          <span class="brand-ver">v0.9.5</span>
         </a>
         <nav class="nav-actions" aria-label="主导航">
           <a href="#craft" class="nav-link">全新体验</a>
@@ -45,14 +45,14 @@
           <div>
             <div class="hero-eyebrow">
               <span class="eyebrow-dot"></span>
-              <span>ANDROID 8.0+ · v0.9.4 (Build 35) · 阅读版 &amp; 考试版可共存安装</span>
+              <span>ANDROID 8.0+ · v0.9.5 (Build 36) · 阅读版 &amp; 考试版可共存安装</span>
             </div>
             <h1 class="hero-title">
               <span class="hero-title-serif">lumeread</span>
               为深度原版阅读而生
             </h1>
             <p class="hero-desc">
-              温润纸感与克制排版结合的多语种本地阅读与学习工具。现推出<strong>阅读版</strong>与独立<strong>考试版</strong>：支持导入 Word (.docx)、PDF、EPUB、TXT、RTF、Markdown 与 .lumaexam 试题包，集轻点离线查词、长按整句翻译、刷题计时模考与自动错题本于一体，数据仅存于你的设备。
+              温润纸感与克制排版结合的多语种本地阅读与学习工具。现推出<strong>阅读版</strong>与独立<strong>考试版</strong>：支持导入 Word (.docx)、PDF、EPUB、TXT、.lmexam 试题与 <strong>MDict (.mdx)</strong> 外部权威词典，内置生词本与错题本一键导出 <strong>Anki 卡片 (.apkg / .txt)</strong>，数据仅存于你的设备。
             </p>
 
             <div class="hero-cta">
@@ -60,10 +60,10 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
                 </svg>
-                <span>下载阅读版 (23.5 MB · 推荐)</span>
+                <span>下载阅读版 (23.6 MB · 推荐)</span>
               </a>
               <a href="/lumeread-exam.apk" class="btn-secondary" download="lumeread-exam.apk">
-                <span>下载考试版 (23.5 MB · 可共存)</span>
+                <span>下载考试版 (23.6 MB · 可共存)</span>
               </a>
               <a href="#download" class="btn-secondary">
                 <span>校验与镜像</span>
@@ -124,7 +124,7 @@
       <div class="container">
         <div class="section-header reveal">
           <div>
-            <span class="section-kicker">READING CRAFT · v0.9.4</span>
+            <span class="section-kicker">READING CRAFT · v0.9.5</span>
             <h2 class="section-title">纸上质感，沉浸如初</h2>
           </div>
           <p class="section-subtitle">从书桌翻书手感到章末无缝流转，每一处交互细节都为长时间安静阅读而打磨。</p>
@@ -534,7 +534,7 @@
             <div>
               <div class="download-head">
                 <h3>阅读版 · lumeread.apk</h3>
-                <span class="download-tag">v0.9.4 · Build 35</span>
+                <span class="download-tag">v0.9.5 · Build 36</span>
               </div>
 
               <div class="specs-grid">
@@ -544,7 +544,7 @@
                 </div>
                 <div class="spec-cell">
                   <small>安装包大小</small>
-                  <span>23.5 MB (arm64 极速版)</span>
+                  <span>23.6 MB (arm64 极速版)</span>
                 </div>
                 <div class="spec-cell">
                   <small>系统要求</small>
@@ -559,7 +559,7 @@
               <div class="sha-bar">
                 <div>
                   <div class="sha-label">SHA-256 校验值（阅读版 arm64）</div>
-                  <div class="sha-value" id="shaText">0539b8c805232cd8c783e6954bd8219b6d66c6530989ba5d6cc42ac9e95a5cd3</div>
+                  <div class="sha-value" id="shaText">0b6b9402d833865319d43b333acba5a32f3ea5df491a37da0b70ceed34ed2c7a</div>
                 </div>
                 <button class="btn-copy" id="copyShaBtn" type="button">复制哈希</button>
               </div>
@@ -569,7 +569,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
                   </svg>
-                  <span>下载阅读版 APK (23.5 MB · 推荐)</span>
+                  <span>下载阅读版 APK (23.6 MB · 推荐)</span>
                 </a>
                 <a href="https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk" class="btn-secondary" download>
                   <span>备用高速镜像</span>
@@ -594,7 +594,7 @@
                 <img src="qr.svg" alt="手机扫码下载 lumeread" class="qr-img">
               </div>
               <div class="qr-caption">手机扫码下载</div>
-              <div class="qr-sub">Android APK · v0.9.4</div>
+              <div class="qr-sub">Android APK · v0.9.5</div>
             </div>
           </div>
         </div>
@@ -604,10 +604,10 @@
             <div>
               <div class="download-head">
                 <h3>考试版 · lumeread-exam.apk</h3>
-                <span class="download-tag">v0.9.4 · 独立共存版</span>
+                <span class="download-tag">v0.9.5 · 独立共存版</span>
               </div>
               <p class="section-subtitle" style="margin:0 0 14px;max-width:none;">
-                专为外语备考与精读刷题打造的独立版本：采用独立包名 <code>cn.lumareader.exam</code>，可与阅读版同时安装在同一台手机互不冲突。支持导入 Word (.docx)、PDF、TXT、MD、RTF、EPUB 与 .lumaexam 正版试题包，自动解析阅读文章、题干与 A–D 选项；在每道题与原文中随时轻点查词、长按翻译、AI 逐题解析、计时模考、批量录入答案，并自动沉淀至错题本。
+                专为外语备考与精读刷题打造的独立版本：采用独立包名 <code>cn.lumareader.exam</code>，可与阅读版同时安装在同一台手机互不冲突。支持导入 Word (.docx)、PDF、TXT、.lmexam 与 <strong>MDict (.mdx)</strong> 离线词典；作答期严格隐藏译文，复盘解锁逐句/全文翻译、AI 详解与查词；错题本内置<strong>生词本</strong>，支持一键导出 <strong>Anki (.apkg / .txt)</strong> 记忆卡片。
               </p>
 
               <div class="specs-grid">
@@ -617,11 +617,11 @@
                 </div>
                 <div class="spec-cell">
                   <small>安装包大小</small>
-                  <span>23.5 MB (arm64 极速版)</span>
+                  <span>23.6 MB (arm64 极速版)</span>
                 </div>
                 <div class="spec-cell">
-                  <small>支持试题格式</small>
-                  <span>DOCX / PDF / TXT / EPUB / .lumaexam</span>
+                  <small>支持试题与词典</small>
+                  <span>DOCX / PDF / .lmexam / MDict (.mdx)</span>
                 </div>
                 <div class="spec-cell">
                   <small>独立包名</small>
@@ -632,7 +632,7 @@
               <div class="sha-bar">
                 <div>
                   <div class="sha-label">SHA-256 校验值（考试版 arm64）</div>
-                  <div class="sha-value" id="shaExamText">de457fbff48575915b81b6adbbd1dc353d9f2202ee2a68272b8c8159bc15fae4</div>
+                  <div class="sha-value" id="shaExamText">93e28fe635f044d3d847a53fb6c89fbb292959f842d3f18e310be252a425f40c</div>
                 </div>
                 <button class="btn-copy" type="button" onclick="navigator.clipboard&&navigator.clipboard.writeText(document.getElementById('shaExamText').textContent).then(()=>{this.textContent='已复制';setTimeout(()=>this.textContent='复制哈希',1600)})">复制哈希</button>
               </div>
@@ -642,7 +642,7 @@
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"></path>
                   </svg>
-                  <span>下载考试版 APK (23.5 MB · 可与阅读版共存)</span>
+                  <span>下载考试版 APK (23.6 MB · 可与阅读版共存)</span>
                 </a>
                 <a href="/app/?edition=exam" class="btn-secondary">
                   <span>考试版在线体验 (/app/?edition=exam)</span>
@@ -701,7 +701,7 @@
           <details class="faq-item">
             <summary>电子书、试题资料与自定义词库支持什么格式？</summary>
             <div class="faq-body">
-              阅读版与考试版均支持本地导入 <strong>Word (.docx)</strong>、<strong>PDF (.pdf，含文字层)</strong>、<strong>EPUB (.epub)</strong>、<strong>TXT (.txt)</strong>、<strong>Markdown (.md)</strong>、<strong>RTF (.rtf)</strong>、<strong>HTML</strong> 与正版试题包 <strong>.lumaexam</strong>；查词库支持含释义的 <strong>CSV</strong>，高亮词单支持 <strong>TXT / CSV</strong>（单文件最高 20,000 条）。阅读版与考试版包名独立，可在同一台手机并存安装。
+              阅读版与考试版均支持本地导入 <strong>Word (.docx)</strong>、<strong>PDF (.pdf，含文字层)</strong>、<strong>EPUB (.epub)</strong>、<strong>TXT (.txt)</strong>、<strong>Markdown (.md)</strong>、<strong>RTF (.rtf)</strong>、<strong>HTML</strong> 与 <strong>.lmexam / .lumaexam</strong>；外部词典全面兼容 <strong>MDict (.mdx，v1.2 / v2.0)</strong> 与含释义的 <strong>CSV</strong>，生词本与错题本均支持一键导出 <strong>Anki (.apkg / .txt)</strong> 记忆卡片。阅读版与考试版包名独立，可在同一台手机并存安装。
             </div>
           </details>
 
@@ -724,7 +724,7 @@
           <img src="icon.png" alt="" class="brand-icon" style="width:22px;height:22px;">
           <span>lumeread</span>
         </div>
-        <div class="footer-meta">cn.lumareader.app · cn.lumareader.exam · v0.9.4 (Build 35) · © 2026 lumeread All Rights Reserved（闭源专有软件，未经授权禁止反编译或二次分发）<br><span style="opacity:.78;font-size:11.5px;">离线词典数据源自 Wiktionary 贡献者（Kaikki.org / Wiktextract 提取），按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">CC BY-SA 4.0</a> 许可独立分发；程序代码与数据许可分开适用。</span></div>
+        <div class="footer-meta">cn.lumareader.app · cn.lumareader.exam · v0.9.5 (Build 36) · © 2026 lumeread All Rights Reserved（闭源专有软件，未经授权禁止反编译或二次分发）<br><span style="opacity:.78;font-size:11.5px;">离线词典数据源自 Wiktionary 贡献者（Kaikki.org / Wiktextract 提取），按 <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline;">CC BY-SA 4.0</a> 许可独立分发；程序代码与数据许可分开适用。</span></div>
       </div>
     </div>
   </footer>

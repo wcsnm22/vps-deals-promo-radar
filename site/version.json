@@ -1,15 +1,15 @@
 {
   "edition": "standard",
   "package": "cn.lumareader.app",
-  "versionCode": 35,
-  "versionName": "0.9.4",
+  "versionCode": 36,
+  "versionName": "0.9.5",
   "apkUrl": "https://vpsdealsradar.com/lumeread.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-latest.apk"
   ],
-  "sizeBytes": 24718366,
-  "sha256": "0539b8c805232cd8c783e6954bd8219b6d66c6530989ba5d6cc42ac9e95a5cd3",
-  "changelog": "1. 升级 LumeExam 1.1 标准制卷引擎，全面覆盖 13 大全球考试体系\n2. 同步发布「lumeread 考试版 v0.9.4」，新增单篇混排、听力模式、文中点空选词、GRE 多空、残词填空与限词简答\n3. 优化整体稳定性与界面体验",
-  "updatedAt": "2027-01-02T01:26:59Z"
+  "sizeBytes": 24747038,
+  "sha256": "0b6b9402d833865319d43b333acba5a32f3ea5df491a37da0b70ceed34ed2c7a",
+  "changelog": "1. 新增外部 MDict (.mdx) 离线词典导入与本地高速索引引擎（支持 v1.2/v2.0、Zlib/LZO 压缩、Encrypted=2 索引解密与 @@@LINK= 跳转），导入牛津/朗文/柯林斯/大辞林等自备词典后查词优先展示\n2. 收藏「单词」页新增一键导出 Anki 卡片：支持原生 .apkg 卡包（点击直导 AnkiDroid / Anki）与通用 .txt 制表符文本双格式\n3. 同步发布「lumeread 考试版 v0.9.5」，错题本内置生词本并支持 Anki 卡片导出",
+  "updatedAt": "2027-01-02T01:41:25Z"
 }

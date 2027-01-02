@@ -1,15 +1,15 @@
 {
   "edition": "exam",
   "package": "cn.lumareader.exam",
-  "versionCode": 35,
-  "versionName": "0.9.4",
+  "versionCode": 36,
+  "versionName": "0.9.5",
   "apkUrl": "https://vpsdealsradar.com/lumeread-exam.apk",
   "mirrorUrls": [
     "https://v4.gh-proxy.org/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk",
     "https://gh-proxy.com/https://github.com/wcsnm22/vps-deals-promo-radar/releases/download/v0.8.2/lumeread-exam-latest.apk"
   ],
-  "sizeBytes": 24718366,
-  "sha256": "de457fbff48575915b81b6adbbd1dc353d9f2202ee2a68272b8c8159bc15fae4",
-  "changelog": "1. 升级 LumeExam 1.1：支持「单篇原文混排多题型」（### 子题组切换），完整还原雅思/德福整篇真题\n2. 新增「听力模式」：支持绑定本地音频或内置 TTS 朗读，作答阶段限播且严格隐藏听力原文，复盘自动解锁精听+逐句翻译\n3. 新增「文中直接点击空格选词/填空」、GRE 双三空联动、多邻国/首字母残词填空、剑桥/雅思限词简答改写，以及德福(Ja/Nein/Nicht im Text)/法语 DELF/HSK 自动识别",
-  "updatedAt": "2027-01-02T01:27:11Z"
+  "sizeBytes": 24747038,
+  "sha256": "93e28fe635f044d3d847a53fb6c89fbb292959f842d3f18e310be252a425f40c",
+  "changelog": "1. 新增外部 MDict (.mdx) 离线词典导入与本地高速检索（兼容自备牛津/朗文/柯林斯/大辞林等 .mdx 词典），复盘与错题查词优先展示\n2. 错题本升级双栏切换「错题本 | 生词本」：复盘、错题与精读中收藏的单词自动归档，支持搜索、手动添加与释义补全\n3. 考试版生词本与错题本均支持一键导出 Anki 卡片（原生 .apkg 卡包直导 AnkiDroid + 通用 .txt 文本双格式）",
+  "updatedAt": "2027-01-02T01:41:37Z"
 }
